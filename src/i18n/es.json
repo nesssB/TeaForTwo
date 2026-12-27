@@ -23,6 +23,7 @@
   "error.unexpected": "Algo ha fallado. Prueba otra vez; si se repite, mira el registro del bot.",
   "comp.title": "{name} (tier {tier})",
   "comp.champions": "Campeones",
+  "comp.items": "Objetos",
   "comp.traits": "Rasgos activos",
   "comp.code": "Código",
   "comp.how": "Copia el código y pégalo en el creador de equipos de TFT.",

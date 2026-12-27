@@ -1,4 +1,4 @@
-import type { Comp, CompList } from './comps.js';
+import type { Build, Comp, CompList } from './comps.js';
 import { decodeEntities, getPage } from './patch.js';
 
 export const COMPS_URL = 'https://tftactics.gg/tierlist/team-comps';
@@ -40,6 +40,22 @@ export function parseTraits(html: string): Trait[] {
   return traits;
 }
 
+/** Los campeones de una composición. Los objetos de cada uno van justo antes de su nombre. */
+function readTeam(block: string): { champions: string[]; builds: Build[] } {
+  const champions: string[] = [];
+  const builds: Build[] = [];
+  let items: string[] = [];
+  for (const [, item, name] of block.matchAll(/class="character-wrapper" name="([^"]+)"|class="team-character-name">([^<]+)</g)) {
+    if (item) items.push(decodeEntities(item).trim());
+    if (!name) continue;
+    const champion = readName(name);
+    champions.push(champion);
+    if (items.length > 0) builds.push({ champion, items });
+    items = [];
+  }
+  return { champions, builds };
+}
+
 /** Lee las composiciones S y A. Lanza un error si la página ha cambiado y no se reconoce. */
 export function parseComps(html: string, traits: Trait[]): CompList {
   const patch = /class="update-patch">Patch (\d+\.\d+[a-z]?)</.exec(html)?.[1];
@@ -51,7 +67,7 @@ export function parseComps(html: string, traits: Trait[]): CompList {
     if (block.includes('team-playstyle augment')) continue;
     const name = /class="team-name-elipsis">([^<]+)</.exec(block)?.[1];
     const style = /class="team-playstyle">([^<]+)</.exec(block)?.[1];
-    const champions = [...block.matchAll(/class="team-character-name">([^<]+)</g)].map((match) => readName(match[1]!));
+    const { champions, builds } = readTeam(block);
     if (!name || champions.length === 0) throw new Error('No se reconoce una composición de TFTactics');
     comps.push({
       name: decodeEntities(name).trim(),
@@ -61,6 +77,7 @@ export function parseComps(html: string, traits: Trait[]): CompList {
       traits: traits
         .filter((trait) => trait.champions.filter((champion) => champions.includes(champion)).length >= trait.needed)
         .map((trait) => trait.name),
+      builds,
     });
   }
   if (!patch || comps.length === 0) throw new Error('No se reconoce la página de TFTactics');

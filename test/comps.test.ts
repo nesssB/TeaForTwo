@@ -51,6 +51,13 @@ describe('lectura de TFTactics', () => {
     { name: 'Pentakill', needed: 3, champions: ['Annie', "Kai'Sa", 'Kayle'] },
   ];
 
+  it('lee los objetos de quien los lleva', () => {
+    const item = (name: string) => `<div class="character-wrapper" name="${name}" type="Combined"><img alt="${name}"></div>`;
+    const html = patch + comp('S', 'Una', ['Annie']).replace('<div class="team-character-name">', `${item('Sterak&#x27;s Gage')}${item('Red Buff')}$&`);
+    const [read] = parseComps(html.replace('Annie</div>', 'Annie</div><div class="team-character-name">Kaisa</div>'), traits).comps;
+    expect(read).toMatchObject({ champions: ['Annie', "Kai'Sa"], builds: [{ champion: 'Annie', items: ["Sterak's Gage", 'Red Buff'] }] });
+  });
+
   it('lee los rasgos con el mínimo para activarlos', () => {
     const wrapper = (name: string) => `<div class="character-wrapper"><img alt="${name}" class="character-icon"></div>`;
     const row = `<div class="rt-tr-group" role="rowgroup">${wrapper('KDA')}<div class="table-bonus-count">3</div><div class="table-bonus-count">5</div>${wrapper('Ahri')}${wrapper('Kaisa')}</div>`;
@@ -66,8 +73,8 @@ describe('lectura de TFTactics', () => {
     expect(parseComps(html, traits)).toEqual({
       patch: '19.2b',
       comps: [
-        { name: 'R&B', tier: 'S', style: 'Fast 8', champions: ['Annie', "Kai'Sa"], traits: ['K/DA'] },
-        { name: 'Otra', tier: 'A', style: 'Fast 8', champions: ['Ashe'], traits: [] },
+        { name: 'R&B', tier: 'S', style: 'Fast 8', champions: ['Annie', "Kai'Sa"], traits: ['K/DA'], builds: [] },
+        { name: 'Otra', tier: 'A', style: 'Fast 8', champions: ['Ashe'], traits: [], builds: [] },
       ],
       names: ['K/DA', 'Annie', "Kai'Sa", 'Ahri', 'Pentakill', 'Kayle'],
     });
@@ -83,7 +90,7 @@ describe('lectura de TFTactics', () => {
 describe('CompSource', () => {
   const list = (name: string, champion = 'Annie'): CompList => ({
     patch: '19.2b',
-    comps: [{ name, tier: 'S', style: null, champions: [champion], traits: [] }],
+    comps: [{ name, tier: 'S', style: null, champions: [champion], traits: [], builds: [] }],
     names: ['Annie', "Kai'Sa"],
   });
   let time: number;
@@ -120,6 +127,17 @@ describe('CompSource', () => {
     time += HOUR;
     await comps.pick();
     expect(fetchComps).toHaveBeenCalledTimes(3);
+  });
+
+  it('renueva ya una lista guardada sin objetos, pero la usa si la web falla', async () => {
+    const old = list('antigua');
+    delete old.comps[0]!.builds;
+    store.saveCompList(old, time);
+    fetchComps.mockRejectedValueOnce(new Error('caída'));
+    const comps = source();
+    expect((await comps.pick())?.name).toBe('antigua');
+    time += HOUR;
+    expect((await comps.pick())?.name).toBe('primera');
   });
 
   it('filtra por rasgo activo y distingue lo que no existe', async () => {

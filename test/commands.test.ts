@@ -118,13 +118,14 @@ describe('comandos', () => {
     fetchComps.mockResolvedValue({
       patch: '19.2b',
       comps: [
-        { name: 'Una S', tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: ['Beach Pop'] },
+        { name: 'Una S', tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: ['Beach Pop'], builds: [{ champion: 'Annie', items: ['Blue Buff', 'Red Buff', 'Red Buff'] }] },
         { name: 'Una A', tier: 'A', style: null, champions: ['Ashe'], traits: [] },
       ],
       names: ['Annie', 'Ashe', 'Beach Pop'],
     });
     const { text } = await run('.compo s');
     expect(text).toContain('Una S (tier S)');
+    expect(text).toContain('**Annie**: Blue Buff, Red Buff ×2');
     expect(text).toContain('023f0000000000000000000000000000TFTSet19');
     expect((await run('.compo A')).text).toContain('Una A (tier A)');
     expect((await run('.compo ashe')).text).toContain('Una A (tier A)');

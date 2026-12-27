@@ -54,7 +54,7 @@ En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes,
 
 ## Composiciones
 
-Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `.compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. No incluye las que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo.
+Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `.compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que TFTactics recomienda para los carries y el tanque principal, con sus nombres en inglés. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo.
 
 Los estilos son los de TFTactics. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 

@@ -1,7 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
 import type { TrackInfo } from 'lavalink-client';
 import type { Translate } from './i18n/index.js';
-import type { PickedComp } from './tft/comps.js';
+import type { Build, PickedComp } from './tft/comps.js';
 import type { Patch } from './tft/patch.js';
 import type { PatchUpdate } from './tft/patchUpdates.js';
 import { COMPS_URL } from './tft/tftactics.js';
@@ -87,6 +87,15 @@ export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = fals
   return embed;
 }
 
+/** "**Ahri**: Jeweled Gauntlet, Nashor's Tooth ×2" */
+function buildLine({ champion, items }: Build): string {
+  const counted = [...new Set(items)].map((item) => {
+    const count = items.filter((other) => other === item).length;
+    return count > 1 ? `${item} ×${count}` : item;
+  });
+  return `**${escapeMarkdown(champion)}**: ${escapeMarkdown(counted.join(', '))}`;
+}
+
 export function compEmbed(t: Translate, comp: PickedComp): EmbedBuilder {
   const code = comp.code ? `\`\`\`\n${comp.code}\n\`\`\`${t('comp.how')}` : t('comp.noCode');
   const source = `${t('comp.source', { patch: comp.patch })} [TFTactics](${COMPS_URL})`;
@@ -95,6 +104,9 @@ export function compEmbed(t: Translate, comp: PickedComp): EmbedBuilder {
     .setTitle(t('comp.title', { name: escapeMarkdown(comp.name).slice(0, 200), tier: comp.tier }))
     .setDescription(comp.style ? `**${escapeMarkdown(comp.style)}**\n${source}` : source)
     .addFields({ name: t('comp.champions'), value: escapeMarkdown(comp.champions.join(', ')).slice(0, 1024) });
+  if (comp.builds?.length) {
+    embed.addFields({ name: t('comp.items'), value: comp.builds.map(buildLine).join('\n').slice(0, 1024) });
+  }
   if (comp.traits.length > 0) {
     embed.addFields({ name: t('comp.traits'), value: escapeMarkdown(comp.traits.join(', ')).slice(0, 1024) });
   }

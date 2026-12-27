@@ -12,6 +12,13 @@ export interface Comp {
   champions: string[];
   /** Rasgos activos: con campeones suficientes para el primer nivel. */
   traits: string[];
+  /** Objetos recomendados para los carries y el tanque principal. No está en las listas guardadas por versiones anteriores. */
+  builds?: Build[];
+}
+
+export interface Build {
+  champion: string;
+  items: string[];
 }
 
 export interface CompList {
@@ -137,7 +144,9 @@ export class CompSource {
   private saved() {
     const list = this.store.compList();
     // Las listas guardadas antes de poder filtrar no tienen nombres ni rasgos: hay que leerlas otra vez.
-    return list?.value.names ? list : null;
+    if (!list?.value.names) return null;
+    // Sin objetos sirve si la web falla, pero hay que intentar leerla ya.
+    return list.value.comps.every((comp) => comp.builds) ? list : { ...list, savedAt: 0 };
   }
 
   private async refresh(): Promise<void> {
