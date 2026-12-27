@@ -19,7 +19,7 @@
   "help.cola": "Muestra las próximas canciones",
   "help.volumen": "Cambia el volumen o, sin número, dice cuál es",
   "help.mezcla": "Cambia al azar el orden de las canciones que esperan",
-  "help.para": "Quita la música y sale del canal de voz",
+  "help.stop": "Quita la música y sale del canal de voz",
   "usage.play": "<canción o enlace>",
   "usage.canalparches": "<#canal|no>",
   "usage.volumen": "[0-100]",

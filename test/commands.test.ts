@@ -257,12 +257,12 @@ describe('música', () => {
     expect((await run('.play x', { voice: 'v' })).text).toContain('No he podido cargar');
   });
 
-  it('.salta y .para solo funcionan con música y desde el mismo canal', async () => {
+  it('.salta y .stop solo funcionan con música y desde el mismo canal', async () => {
     expect((await run('.salta', { voice: 'v' })).text).toContain('No está sonando nada');
-    expect((await run('.para', { voice: 'v' })).text).toContain('No está sonando nada');
+    expect((await run('.stop', { voice: 'v' })).text).toContain('No está sonando nada');
     playingIn = 'v';
     await run('.salta', { voice: 'otro' });
-    await run('.para', { voice: 'otro' });
+    await run('.stop', { voice: 'otro' });
     expect(skip).not.toHaveBeenCalled();
     expect(destroy).not.toHaveBeenCalled();
     await run('.salta', { voice: 'v' });
@@ -320,7 +320,7 @@ describe('.canalmusica', () => {
     moveCard.mockReset();
     expect((await run('.canalmusica <#42>', { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
-    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.para']) {
+    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.stop']) {
       expect((await run(command, { voice: 'v', channelId: '7' })).text).toContain('tienes que ir a <#42>');
     }
     expect(enqueue).not.toHaveBeenCalled();

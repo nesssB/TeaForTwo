@@ -153,10 +153,10 @@ export const musicCommands: Command[] = [
     },
   },
   {
-    name: 'para',
-    aliases: ['stop'],
+    name: 'stop',
+    aliases: ['para'],
     group: 'music',
-    help: 'help.para',
+    help: 'help.stop',
     async run({ message, music, t }) {
       const player = music.player(message.guildId);
       if (!player) throw new UserError('music.nothing');

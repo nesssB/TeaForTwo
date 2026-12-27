@@ -61,13 +61,13 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `.compo [S\|A] [estilo] [campeón o rasgo] [item:objeto]` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego. Ejemplos: `.compo S`, `.compo annie`, `.compo reroll6`, `.compo pentakill`, `.compo item:filo infinito`, `.compo S fast8 kayle` |
 | `.compo-double [S\|A] [estilo] [campeón o rasgo] [item:objeto]` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten. El tier y el estilo valen para las dos; el campeón, rasgo u objeto, para una al menos |
 | `.play <nombre o enlace>` | Pone una canción o una lista en tu canal de voz. También `.p` |
-| `.radio <nombre o enlace>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `.para` o se vacíe el canal de voz |
+| `.radio <nombre o enlace>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `.stop` o se vacíe el canal de voz |
 | `.salta` | Pasa a la siguiente canción. También `.skip` |
 | `.pausa` y `.sigue` | Pausan la música y la reanudan. También `.pause` y `.resume` |
 | `.cola` | Muestra la canción que suena y las diez siguientes. También `.queue` |
 | `.volumen [0-100]` | Cambia el volumen, que se recuerda para la próxima vez; sin número, dice cuál es. También `.volume` |
 | `.mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual. También `.shuffle` |
-| `.para` | Quita la música y sale del canal de voz. También `.stop` |
+| `.stop` | Quita la música y sale del canal de voz. También `.para` |
 | `.parche` | Muestra el último parche de TFT |
 | `.canalparches #canal` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
 | `.canalparches no` | Deja de avisar |
@@ -94,7 +94,7 @@ El código lo genera el bot en `src/tft/planner.ts` con el número de cada campe
 
 La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, un servicio que necesita para YouTube. En el canal de voz, el bot necesita Ver canal, Conectar y Hablar. Sale solo a los dos minutos de quedarse sin canciones o sin gente.
 
-La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar y parar, que hace lo mismo que `.para`. Solo puede usarlos quien esté en el mismo canal de voz.
+La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar y parar, que hace lo mismo que `.stop`. Solo puede usarlos quien esté en el mismo canal de voz.
 
 La radio usa los mixes de YouTube y no repite las últimas 200 canciones. Lo que se pide con `.play` suena antes que sus recomendaciones.
 
