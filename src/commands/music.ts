@@ -1,6 +1,6 @@
 import { type GuildMember, PermissionFlagsBits, type VoiceBasedChannel } from 'discord.js';
 import type { Player, SearchResult } from 'lavalink-client';
-import { Music } from '../music/music.js';
+import { MAX_QUEUE, Music } from '../music/music.js';
 import { queueEmbed, shortTitle } from '../ui.js';
 import { channelArg, type Command, type Context, UsageError, UserError } from './types.js';
 
@@ -33,6 +33,7 @@ async function enqueue({ message, args, music }: Context, radio = false): Promis
   const channel = voiceChannel(music, message.guildId, message.member);
   if (!music.ready) throw new UserError('music.offline');
   if (!Music.canJoin(channel)) throw new UserError('music.noPermission');
+  if (music.room(message.guildId) === 0) throw new UserError('music.queueFull', { max: String(MAX_QUEUE) });
   // Discord deja poner <enlace> para que no salga la vista previa.
   const query = args.replace(/^<(https?:\/\/\S+)>$/, '$1');
   const result = await music.enqueue(channel, message.channelId, query, message.author.id, radio).catch((error) => {

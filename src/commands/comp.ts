@@ -1,6 +1,5 @@
-import { escapeMarkdown } from 'discord.js';
 import type { CompFilter, CompSource } from '../tft/comps.js';
-import { compEmbed } from '../ui.js';
+import { compEmbed, plainText } from '../ui.js';
 import { type Command, type Context, UsageError, UserError } from './types.js';
 
 const STYLE = /(?:^|\s)((?:(?:slow|re)[\s-]*)?roll|fast|standard|est[aá]ndar)[\s-]*(?:\(?(\d{1,2})\)?)?(?=\s|$)/i;
@@ -37,8 +36,8 @@ async function find<T>({ args, comps }: Context, pick: (source: CompSource, filt
   if (filter.style && !(await comps.knowsStyle(filter.style))) {
     throw new UserError('comp.noStyle', { style: filter.style, styles: (await comps.styles()).join(', ') });
   }
-  const search = escapeMarkdown((filter.search ?? '').slice(0, 50));
-  const item = escapeMarkdown((filter.item ?? '').slice(0, 50));
+  const search = plainText((filter.search ?? '').slice(0, 50));
+  const item = plainText((filter.item ?? '').slice(0, 50));
   if (filter.search && !(await comps.knows(filter.search))) {
     throw new UserError((await comps.knowsItem(filter.search)) ? 'comp.useItem' : 'comp.unknown', { search });
   }

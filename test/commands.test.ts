@@ -1,5 +1,6 @@
 import { ChannelType, DiscordjsErrorCodes, type Message } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Cooldown } from '../src/commands/cooldown.js';
 import { parseFilter } from '../src/commands/comp.js';
 import { handleMessage, parseCommand } from '../src/commands/index.js';
 import { loadConfig } from '../src/config.js';
@@ -26,6 +27,7 @@ let waiting: { info: { title: string; duration: number } }[];
 /** Canal de voz en el que ya está el bot; null si no hay música. */
 let playingIn: string | null;
 let lavalinkReady: boolean;
+let room: number;
 
 beforeEach(() => {
   store = new Store(':memory:');
@@ -39,10 +41,11 @@ beforeEach(() => {
   waiting = [1, 2].map((n) => ({ info: { title: `Canción ${n}`, duration: 61_000 } }));
   playingIn = null;
   lavalinkReady = true;
+  room = 500;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42' } = {}) {
+async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown() } = {}) {
   const reply = vi.fn().mockResolvedValue(undefined);
   const send = vi.fn().mockResolvedValue({ id: 'm' });
   const channel = { id: '42', type: ChannelType.GuildText, isTextBased: () => true, isThread: () => false, permissionsFor: () => ({ has: () => canWrite }), send };
@@ -52,6 +55,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     enqueue,
     shuffle,
     moveCard,
+    room: () => room,
     player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, ...controls, skip, destroy } : undefined),
   } as unknown as Music;
   const message = {
@@ -65,7 +69,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     client: { user: {} },
     guild: { channels: { cache: new Map([['42', channel]]) } },
   } as unknown as Message;
-  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music });
+  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown });
   return { reply, send, text: JSON.stringify(reply.mock.calls) };
 }
 
@@ -219,7 +223,29 @@ it('explica los fallos de arranque habituales', () => {
   expect(explainStartupError(invalid)).toContain('DISCORD_TOKEN');
 });
 
+it('entre dos comandos de una persona pasan dos segundos, y solo se avisa una vez', async () => {
+  vi.useFakeTimers();
+  try {
+    const cooldown = new Cooldown();
+    expect((await run('.ayuda', { cooldown })).text).toContain('.compo');
+    expect((await run('hola', { cooldown })).reply).not.toHaveBeenCalled();
+    expect((await run('.ayuda', { cooldown })).text).toContain('Espera un par de segundos');
+    expect((await run('.ayuda', { cooldown })).reply).not.toHaveBeenCalled();
+    expect(cooldown.use('otra persona')).toBe('ok');
+    vi.advanceTimersByTime(2_000);
+    expect((await run('.ayuda', { cooldown })).text).toContain('.compo');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe('música', () => {
+  it('.play no busca nada si la cola está llena', async () => {
+    room = 0;
+    expect((await run('.play x', { voice: 'v' })).text).toContain('caben 500 canciones');
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it('.play busca y encola en el canal de voz de quien escribe', async () => {
     const { text } = await run('.play mi canción', { voice: 'v' });
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', false);

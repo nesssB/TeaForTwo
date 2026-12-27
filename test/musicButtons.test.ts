@@ -5,7 +5,7 @@ import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
 import { NowPlayingCards } from '../src/music/cards.js';
 import type { Music } from '../src/music/music.js';
-import { MUSIC_BUTTONS, musicButtons, trackEmbed } from '../src/ui.js';
+import { MUSIC_BUTTONS, musicButtons, shortTitle, trackEmbed } from '../src/ui.js';
 
 const player = { voiceChannelId: 'v', paused: false, queue: { current: {}, tracks: [{}, {}] }, skip: vi.fn(), pause: vi.fn(), resume: vi.fn(), destroy: vi.fn() };
 const shuffle = vi.fn();
@@ -112,4 +112,8 @@ it('la tarjeta enseña la siguiente canción y si está en pausa', () => {
   expect(trackEmbed(t, track, { paused: true }).toJSON()).toMatchObject({ author: { name: 'En pausa' }, fields: [{ value: 'No hay más canciones' }] });
   const buttons = musicButtons(t, { paused: true, canShuffle: false }).toJSON().components;
   expect(buttons).toMatchObject([{ label: 'Seguir' }, { label: 'Saltar' }, { label: 'Mezclar', disabled: true }, { label: 'Parar' }]);
+});
+
+it('un título no puede colar un enlace disfrazado', () => {
+  expect(shortTitle('[Regalo](https://malo.example) <@1> *a*')).toBe('\\[Regalo](https://malo.example) \\<@1> \\*a\\*');
 });

@@ -45,8 +45,13 @@ function shorten(text: string, max: number): string {
   return `${text.slice(0, cut > 0 ? cut : max)}\n…`;
 }
 
+/** Para repetir texto ajeno. Sin esto, "[Regalo](https://...)" saldría como un enlace puesto por el bot. */
+export function plainText(text: string): string {
+  return escapeMarkdown(text).replace(/[[<]/g, '\\$&');
+}
+
 export function shortTitle(title: string): string {
-  return escapeMarkdown(title.length > 100 ? `${title.slice(0, 99)}…` : title);
+  return plainText(title.length > 100 ? `${title.slice(0, 99)}…` : title);
 }
 
 export function formatDuration(ms: number): string {

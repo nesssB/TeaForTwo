@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../src/db/store.js';
-import { comparePatches, findLatestPatch, type Patch, readMeta } from '../src/tft/patch.js';
+import { comparePatches, findLatestPatch, type Patch, readMeta, reuseForAMinute } from '../src/tft/patch.js';
 import { htmlToMarkdown, parseDate, parseUpdates, type PatchUpdate } from '../src/tft/patchUpdates.js';
 import { PatchWatcher } from '../src/tft/patchWatcher.js';
 import { translator } from '../src/i18n/index.js';
@@ -186,4 +186,17 @@ it('actualiza una base de datos creada antes de los hilos', () => {
   const store = new Store(path);
   expect(store.guild('g')).toMatchObject({ patchChannelId: 'c', lastPatch: '19.2', patchMessageId: null });
   store.close();
+});
+
+it('repetir la consulta del parche no vuelve a leer la web hasta pasado un minuto', async () => {
+  let time = 0;
+  const fetch = vi.fn(async (locale: string) => locale);
+  const reused = reuseForAMinute(fetch, () => time);
+  expect(await Promise.all([reused('es'), reused('es'), reused('en')])).toEqual(['es', 'es', 'en']);
+  time = 59_000;
+  await reused('es');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  time = 60_000;
+  await reused('es');
+  expect(fetch).toHaveBeenCalledTimes(3);
 });

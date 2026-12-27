@@ -30,7 +30,10 @@ export async function handleMessage(message: Message, services: Services): Promi
   if (!parsed) return;
   const { command, args } = parsed;
   const t = translator(settings.locale);
+  const turn = services.cooldown.use(message.author.id);
+  if (turn === 'ignore') return;
   try {
+    if (turn === 'warn') throw new UserError('error.cooldown');
     if (command.admin && !message.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
       throw new UserError('error.admin');
     }

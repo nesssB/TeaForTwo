@@ -2,6 +2,7 @@ import type { Message } from 'discord.js';
 import type { GuildSettings, Store } from '../db/store.js';
 import type { MessageKey, Translate } from '../i18n/index.js';
 import type { Music } from '../music/music.js';
+import type { Cooldown } from './cooldown.js';
 import type { CompSource } from '../tft/comps.js';
 import type { FetchPatch } from '../tft/patchWatcher.js';
 
@@ -10,6 +11,7 @@ export interface Services {
   fetchPatch: FetchPatch;
   comps: CompSource;
   music: Music;
+  cooldown: Cooldown;
   /** Mira ya si hay algo que anunciar, sin esperar a la siguiente comprobación. */
   checkPatches: () => Promise<void>;
 }

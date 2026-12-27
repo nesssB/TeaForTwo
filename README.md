@@ -107,9 +107,21 @@ YouTube no ofrece una forma oficial de hacer esto y a veces cambia algo que lo r
 
 La versión del plugin es de desarrollo porque con la última publicada (1.18.2) YouTube no suena.
 
+## Seguridad
+
+- **Bot privado.** En Discord Developers, con cada aplicación: en Installation pon Install Link en None y guarda; después, en Bot, desactiva Public Bot. Así solo tú puedes añadirlo a un servidor.
+- **Permisos.** Bastan los del enlace de invitación. El bot no necesita ser administrador.
+- **Token.** Solo está en `.env` y `.env.dev`, que no van ni a Git ni a la imagen de Docker. Si se filtra, pulsa Reset Token en Bot y pon el nuevo.
+- **Red.** Lavalink solo es accesible desde este PC. Usa bibliotecas con fallos conocidos, así que no cambies `127.0.0.1` en `compose.yaml` ni abras su puerto en el router. `.play` no admite archivos del PC ni direcciones de la red de casa; no actives las fuentes `http` y `local`.
+- **Límites.** Cada persona espera dos segundos entre comandos y puede haber hasta 500 canciones pedidas en la cola; de una lista más larga entran las que quepan.
+- **Contenedores.** Van sin permisos de administrador y sus registros ocupan 30 MB cada uno como mucho.
+- **Actualizaciones.** De vez en cuando, `npm audit` y `docker compose build --pull bot` seguido de `docker compose up -d`.
+
 ## Datos
 
 La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
+
+Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones. No guarda nada de las personas ni lo que escriben.
 
 ## Desarrollo
 
