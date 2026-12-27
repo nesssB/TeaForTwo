@@ -1,15 +1,29 @@
 # TeaForTwo
 
-Bot de Discord para Teamfight Tactics y música. Los comandos empiezan por punto.
+Bot de Discord para Teamfight Tactics y música. Los comandos empiezan por punto; los del bot de pruebas, por `dev.`.
+
+## Dos bots: estable y pruebas
+
+| | Estable | Pruebas |
+| --- | --- | --- |
+| Aplicación de Discord | TeaForTwo | TeaForTwo Dev |
+| Se arranca con | Docker | `npm run dev` |
+| Token y ajustes | `.env` | `.env.dev` |
+| Comandos | `.play` | `dev.play` |
+| Base de datos | volumen `data` de Docker | `data/teafortwo.db` |
+| Código | el de la última vez que se construyó | el de la carpeta, al momento |
+
+Pueden estar a la vez en el mismo servidor y comparten Lavalink, el servidor de música. Cada uno tiene su configuración, así que los canales se eligen por separado: `.canalmusica` y `dev.canalmusica`.
 
 ## Preparación
 
-1. Copia `.env.example` como `.env` y pon tu token en `DISCORD_TOKEN`.
-2. En Discord Developers > TeaForTwo > Bot, activa **Message Content Intent**.
+Necesitas Docker Desktop abierto y, para las pruebas, Node 22.13 o posterior. Con cada aplicación, en [Discord Developers](https://discord.com/developers/applications):
 
-## Probarlo en local
+1. En Bot, activa **Message Content Intent**.
+2. Copia `.env.example` como `.env` (estable) o `.env.dev` (pruebas) y pon su token en `DISCORD_TOKEN`. En `.env.dev`, quita también la `#` de `PREFIX=dev.`
+3. Invita al bot con este enlace, cambiando `ID` por su Application ID: `https://discord.com/oauth2/authorize?client_id=ID&scope=bot&permissions=309240876032`
 
-Necesitas Node 22.13 o posterior y, para la música, Docker Desktop abierto.
+## Pruebas
 
 ```sh
 npm ci
@@ -17,17 +31,27 @@ docker compose up -d lavalink
 npm run dev
 ```
 
-`docker compose up -d lavalink` arranca solo el servidor de música, que se queda en segundo plano; para pararlo, `docker compose stop lavalink yt-cipher`. Sin él funciona todo menos la música.
+`docker compose up -d lavalink` arranca solo el servidor de música; no hace falta si el estable ya está en marcha. Sin él funciona todo menos la música.
 
 El bot se reinicia solo al guardar cambios en el código. Para pararlo, pulsa Ctrl+C.
 
-## Producción con Docker
+## Estable con Docker
 
-- Arrancar o actualizar: `docker compose up --build -d`
+- Arrancar o actualizar con el código de la carpeta: `docker compose up --build -d`
 - Ver el registro: `docker compose logs -f bot` (o `lavalink`, para la música)
-- Parar: `docker compose down`
+- Parar solo el bot: `docker compose stop bot`; volver a arrancarlo: `docker compose start bot`
+- Parar todo, también la música de pruebas: `docker compose down`. La configuración se conserva; no añadas `-v`, que la borra.
 
-No tengas los dos modos en marcha a la vez con el mismo token: el bot respondería dos veces.
+El estable sigue con su versión aunque cambies el código o de rama, hasta que lo actualices. Para pasarle lo que ya has probado en `mvp`, con el commit hecho:
+
+```sh
+git switch main
+git merge mvp
+docker compose up --build -d
+git switch mvp
+```
+
+Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 
 ## Comandos
 
@@ -50,7 +74,7 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | `.canalmusica #canal` | La música solo funciona en ese canal de texto (requiere Gestionar servidor) |
 | `.canalmusica no` | La música funciona en todos los canales, como al principio |
 
-El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` en `.env`.
+El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` en `.env` o `.env.dev`.
 
 Las actualizaciones intermedias, como la 19.2b, salen de la sección "Mid-Patch Updates" que Riot añade a la página del parche. Riot suele publicarlas antes en inglés: si aún no están en español, se anuncian en inglés.
 
@@ -70,7 +94,7 @@ El código lo genera el bot en `src/tft/planner.ts` con el número de cada campe
 
 La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, un servicio que necesita para YouTube. En el canal de voz, el bot necesita Ver canal, Conectar y Hablar. Sale solo a los dos minutos de quedarse sin canciones o sin gente.
 
-La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar y mezclar. Solo puede usarlos quien esté en el mismo canal de voz.
+La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar y parar, que hace lo mismo que `.para`. Solo puede usarlos quien esté en el mismo canal de voz.
 
 La radio usa los mixes de YouTube y no repite las últimas 200 canciones. Lo que se pide con `.play` suena antes que sus recomendaciones.
 

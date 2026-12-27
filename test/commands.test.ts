@@ -200,8 +200,17 @@ it('usa español si el idioma no existe', () => {
 
 it('lee la configuración', () => {
   expect(() => loadConfig({})).toThrow('DISCORD_TOKEN');
-  expect(loadConfig({ DISCORD_TOKEN: 'x' }).patchCheckMinutes).toBe(15);
+  expect(loadConfig({ DISCORD_TOKEN: 'x' })).toMatchObject({ patchCheckMinutes: 15, prefix: '.' });
+  expect(loadConfig({ DISCORD_TOKEN: 'x', PREFIX: 'dev.' }).prefix).toBe('dev.');
   expect(loadConfig({ DISCORD_TOKEN: 'x', PATCH_CHECK_MINUTES: '1' }).patchCheckMinutes).toBe(5);
+});
+
+it('el bot de pruebas y el estable no responden a los mismos comandos', () => {
+  expect(parseCommand('dev.play algo', 'dev.')).toMatchObject({ command: { name: 'play' }, args: 'algo' });
+  expect(parseCommand('Dev.play algo', 'dev.')).toMatchObject({ command: { name: 'play' }, args: 'algo' });
+  expect(parseCommand('.play algo', 'dev.')).toBeNull();
+  expect(parseCommand('dev.play algo', '.')).toBeNull();
+  expect(new Store(':memory:', 'dev.').guild('1').prefix).toBe('dev.');
 });
 
 it('explica los fallos de arranque habituales', () => {

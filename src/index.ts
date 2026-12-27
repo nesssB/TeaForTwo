@@ -13,7 +13,7 @@ import { fetchComps } from './tft/tftactics.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  const store = new Store(config.databasePath);
+  const store = new Store(config.databasePath, config.prefix);
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates],
     // Nadie puede usar el bot para mencionar a otras personas.

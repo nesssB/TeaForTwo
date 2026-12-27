@@ -15,7 +15,8 @@ export function usageOf(command: Command, prefix: string, t: Translate): string 
 
 /** Separa ".play algo" en comando y argumentos. "...", ".5" o un comando desconocido devuelven null. */
 export function parseCommand(content: string, prefix: string): { command: Command; args: string } | null {
-  if (!content.startsWith(prefix)) return null;
+  // El móvil pone mayúscula al empezar: "Dev.play".
+  if (!content.toLowerCase().startsWith(prefix.toLowerCase())) return null;
   const match = /^([a-z]+(?:-[a-z]+)*)(?:\s+([\s\S]*))?$/i.exec(content.slice(prefix.length));
   const name = match?.[1]?.toLowerCase();
   const command = name && commands.find((candidate) => candidate.name === name || candidate.aliases?.includes(name));
