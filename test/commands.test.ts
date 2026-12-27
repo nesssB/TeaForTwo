@@ -1,5 +1,6 @@
 import { ChannelType, DiscordjsErrorCodes, type Message } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseFilter } from '../src/commands/comp.js';
 import { handleMessage, parseCommand } from '../src/commands/index.js';
 import { loadConfig } from '../src/config.js';
 import { Store } from '../src/db/store.js';
@@ -50,6 +51,14 @@ describe('parseCommand', () => {
   });
 });
 
+it('separa el tier y el campeón en cualquier orden', () => {
+  expect(parseFilter('')).toEqual({});
+  expect(parseFilter('s')).toEqual({ tier: 'S' });
+  expect(parseFilter('Miss  Fortune')).toEqual({ search: 'Miss Fortune' });
+  expect(parseFilter('A miss fortune')).toEqual({ tier: 'A', search: 'miss fortune' });
+  expect(parseFilter('miss fortune a')).toEqual({ tier: 'A', search: 'miss fortune' });
+});
+
 describe('comandos', () => {
   it('.ayuda lista los comandos con su uso', async () => {
     const { text } = await run('.ayuda');
@@ -72,15 +81,19 @@ describe('comandos', () => {
     fetchComps.mockResolvedValue({
       patch: '19.2b',
       comps: [
-        { name: 'Una S', tier: 'S', style: 'Fast 8', champions: ['Annie'] },
-        { name: 'Una A', tier: 'A', style: null, champions: ['Ashe'] },
+        { name: 'Una S', tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: ['Beach Pop'] },
+        { name: 'Una A', tier: 'A', style: null, champions: ['Ashe'], traits: [] },
       ],
+      names: ['Annie', 'Ashe', 'Beach Pop'],
     });
     const { text } = await run('.compo s');
     expect(text).toContain('Una S (tier S)');
     expect(text).toContain('023f0000000000000000000000000000TFTSet19');
     expect((await run('.compo A')).text).toContain('Una A (tier A)');
-    expect((await run('.compo B')).text).toContain('Se usa así: `.compo [S|A]`');
+    expect((await run('.compo ashe')).text).toContain('Una A (tier A)');
+    expect((await run('.compo beach pop')).text).toContain('Una S (tier S)');
+    expect((await run('.compo S ashe')).text).toContain('no hay ninguna composición así con ashe');
+    expect((await run('.compo nadie')).text).toContain('No conozco ningún campeón ni rasgo');
   });
 
   it('.compo avisa si no hay ninguna lista', async () => {

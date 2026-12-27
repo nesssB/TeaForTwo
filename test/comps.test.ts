@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../src/db/store.js';
 import { type CompList, CompSource } from '../src/tft/comps.js';
+import { matchNames } from '../src/tft/names.js';
 import { teamCode } from '../src/tft/planner.js';
-import { parseComps } from '../src/tft/tftactics.js';
+import { parseComps, parseTraits, type Trait } from '../src/tft/tftactics.js';
 
 const HOUR = 60 * 60_000;
 
@@ -29,34 +30,61 @@ describe('código del creador de equipos', () => {
   });
 });
 
+it('busca campeones sin exigir signos ni el nombre entero', () => {
+  const champions = ["Kai'Sa", 'Vi', 'Viego', 'Akali K/DA', 'Akali True Damage', 'Baron Nashor', 'Dr. Mundo'];
+  expect(matchNames('kaisa', champions)).toEqual(["Kai'Sa"]);
+  expect(matchNames('vi', champions)).toEqual(['Vi']);
+  expect(matchNames('akali', champions)).toEqual(['Akali K/DA', 'Akali True Damage']);
+  expect(matchNames('barón', champions)).toEqual(['Baron Nashor']);
+  expect(matchNames('mundo', champions)).toEqual(['Dr. Mundo']);
+  expect(matchNames('8-bit', ['8-Bit'])).toEqual(['8-Bit']);
+  expect(matchNames('?', champions)).toEqual([]);
+});
+
 describe('lectura de TFTactics', () => {
   const comp = (rank: string, name: string, champions: string[], extra = '') =>
     `<div class="team-portrait"><div class="team-name"><div class="team-rank tone">${rank}</div><div class="team-name-elipsis">${name}<div class="team-name-extra"><div class="team-playstyle">Fast 8</div>${extra}</div></div></div>${champions.map((c) => `<div class="team-character-name">${c}</div>`).join('')}</div>`;
   const patch = '<div class="update-patch">Patch 19.2b</div>';
 
+  const traits: Trait[] = [
+    { name: 'K/DA', needed: 2, champions: ['Annie', "Kai'Sa", 'Ahri'] },
+    { name: 'Pentakill', needed: 3, champions: ['Annie', "Kai'Sa", 'Kayle'] },
+  ];
+
+  it('lee los rasgos con el mínimo para activarlos', () => {
+    const wrapper = (name: string) => `<div class="character-wrapper"><img alt="${name}" class="character-icon"></div>`;
+    const row = `<div class="rt-tr-group" role="rowgroup">${wrapper('KDA')}<div class="table-bonus-count">3</div><div class="table-bonus-count">5</div>${wrapper('Ahri')}${wrapper('Kaisa')}</div>`;
+    const mobile = `<div class="rt-tr-group" role="rowgroup">${wrapper('KDA')}<div class="table-bonus-count">3</div></div>`;
+    expect(parseTraits(row + mobile)).toEqual([{ name: 'K/DA', needed: 3, champions: ['Ahri', "Kai'Sa"] }]);
+    expect(() => parseTraits('<p>otra cosa</p>')).toThrow();
+    expect(() => parseTraits(mobile)).toThrow();
+  });
+
   it('lee las S y A y descarta las demás y las que dependen de un aumento', () => {
     const augment = '<div class="team-playstyle augment">Augment</div>';
     const html = patch + comp('S', 'R&amp;B', ['Annie', 'Kaisa']) + comp('A', 'Otra', ['Ashe']) + comp('B', 'Mala', ['Zac']) + comp('A', 'Con aumento', ['Vi'], augment);
-    expect(parseComps(html)).toEqual({
+    expect(parseComps(html, traits)).toEqual({
       patch: '19.2b',
       comps: [
-        { name: 'R&B', tier: 'S', style: 'Fast 8', champions: ['Annie', "Kai'Sa"] },
-        { name: 'Otra', tier: 'A', style: 'Fast 8', champions: ['Ashe'] },
+        { name: 'R&B', tier: 'S', style: 'Fast 8', champions: ['Annie', "Kai'Sa"], traits: ['K/DA'] },
+        { name: 'Otra', tier: 'A', style: 'Fast 8', champions: ['Ashe'], traits: [] },
       ],
+      names: ['K/DA', 'Annie', "Kai'Sa", 'Ahri', 'Pentakill', 'Kayle'],
     });
   });
 
   it('falla si la página ya no es como se espera', () => {
-    expect(() => parseComps(patch)).toThrow();
-    expect(() => parseComps(comp('S', 'X', ['Annie']))).toThrow();
-    expect(() => parseComps(patch + comp('S', 'X', []))).toThrow();
+    expect(() => parseComps(patch, traits)).toThrow();
+    expect(() => parseComps(comp('S', 'X', ['Annie']), traits)).toThrow();
+    expect(() => parseComps(patch + comp('S', 'X', []), traits)).toThrow();
   });
 });
 
 describe('CompSource', () => {
   const list = (name: string, champion = 'Annie'): CompList => ({
     patch: '19.2b',
-    comps: [{ name, tier: 'S', style: null, champions: [champion] }],
+    comps: [{ name, tier: 'S', style: null, champions: [champion], traits: [] }],
+    names: ['Annie', "Kai'Sa"],
   });
   let time: number;
   let store: Store;
@@ -94,13 +122,35 @@ describe('CompSource', () => {
     expect(fetchComps).toHaveBeenCalledTimes(3);
   });
 
+  it('filtra por rasgo activo y distingue lo que no existe', async () => {
+    const [first] = list('una').comps;
+    fetchComps.mockResolvedValue({ patch: '19.2', comps: [{ ...first!, traits: ['Pentakill'] }], names: ['Annie', 'Pentakill', 'Rock'] });
+    const comps = source();
+    expect((await comps.pick({ search: 'penta' }))?.name).toBe('una');
+    expect(await comps.pick({ search: 'rock' })).toBeNull();
+    expect(await comps.knows('rock')).toBe(true);
+    expect(await comps.knows('polka')).toBe(false);
+  });
+
+  it('vuelve a leer una lista guardada antes de que hubiera filtros', async () => {
+    store.saveCompList({ patch: '19.2b', comps: [] } as unknown as CompList, time);
+    expect((await source().pick())?.name).toBe('primera');
+  });
+
+  it('filtra por campeón', async () => {
+    fetchComps.mockResolvedValue({ ...list(''), comps: [...list('una', 'Annie').comps, ...list('otra', "Kai'Sa").comps] });
+    expect((await source().pick({ search: 'kaisa' }, () => 0))?.name).toBe('otra');
+    expect(await source().pick({ search: 'kaisa', tier: 'A' })).toBeNull();
+    expect(await source().pick({ search: '???' })).toBeNull();
+  });
+
   it('filtra por tier y prefiere las que tienen código', async () => {
     const comps: CompList['comps'] = [
-      { name: 'sin', tier: 'A', style: null, champions: ['Nadie'] },
-      { name: 'con', tier: 'A', style: null, champions: ['Annie'] },
+      { name: 'sin', tier: 'A', style: null, champions: ['Nadie'], traits: [] },
+      { name: 'con', tier: 'A', style: null, champions: ['Annie'], traits: [] },
     ];
-    fetchComps.mockResolvedValue({ patch: '19.2', comps });
-    expect((await source().pick('A', () => 0))?.name).toBe('con');
-    expect(await source().pick('S')).toBeNull();
+    fetchComps.mockResolvedValue({ patch: '19.2', comps, names: [] });
+    expect((await source().pick({ tier: 'A' }, () => 0))?.name).toBe('con');
+    expect(await source().pick({ tier: 'S' })).toBeNull();
   });
 });

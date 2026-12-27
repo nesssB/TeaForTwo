@@ -1,3 +1,5 @@
+import { nameKey } from './names.js';
+
 /** Set al que pertenecen los números de UNITS. */
 const SET = 19;
 
@@ -23,17 +25,12 @@ const UNITS = new Map(Object.entries({
 
 const SLOTS = 10;
 
-/** "Kai'Sa" y "KaiSa" son la misma clave. */
-function unitKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z]/g, '');
-}
-
 /**
  * Código para pegar en el creador de equipos: "02", 10 huecos de 3 dígitos hexadecimales ("000" si está
  * vacío) y "TFTSet<n>". Devuelve null si es otro set o si no se conoce algún campeón.
  */
 export function teamCode(champions: string[], set: number): string | null {
-  const units = [...new Set(champions.map((name) => UNITS.get(unitKey(name))))];
+  const units = [...new Set(champions.map((name) => UNITS.get(nameKey(name))))];
   if (set !== SET || units.length === 0 || units.length > SLOTS || units.includes(undefined)) return null;
   const slots = Array.from({ length: SLOTS }, (_, i) => (units[i] ?? 0).toString(16).padStart(3, '0'));
   return `02${slots.join('')}TFTSet${SET}`;

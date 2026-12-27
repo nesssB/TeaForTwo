@@ -46,12 +46,13 @@ function shorten(text: string, max: number): string {
 export function compEmbed(t: Translate, comp: PickedComp): EmbedBuilder {
   const code = comp.code ? `\`\`\`\n${comp.code}\n\`\`\`${t('comp.how')}` : t('comp.noCode');
   const source = `${t('comp.source', { patch: comp.patch })} [TFTactics](${COMPS_URL})`;
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setColor(comp.tier === 'S' ? COLORS.accent : COLORS.primary)
     .setTitle(t('comp.title', { name: escapeMarkdown(comp.name).slice(0, 200), tier: comp.tier }))
     .setDescription(comp.style ? `**${escapeMarkdown(comp.style)}**\n${source}` : source)
-    .addFields(
-      { name: t('comp.champions'), value: escapeMarkdown(comp.champions.join(', ')).slice(0, 1024) },
-      { name: t('comp.code'), value: code },
-    );
+    .addFields({ name: t('comp.champions'), value: escapeMarkdown(comp.champions.join(', ')).slice(0, 1024) });
+  if (comp.traits.length > 0) {
+    embed.addFields({ name: t('comp.traits'), value: escapeMarkdown(comp.traits.join(', ')).slice(0, 1024) });
+  }
+  return embed.addFields({ name: t('comp.code'), value: code });
 }

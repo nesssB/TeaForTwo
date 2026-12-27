@@ -35,7 +35,7 @@ export async function handleMessage(message: Message, services: Services): Promi
     await command.run({ ...services, message, args, settings, t });
   } catch (error) {
     let reply = t('error.unexpected');
-    if (error instanceof UserError) reply = t(error.key);
+    if (error instanceof UserError) reply = t(error.key, error.values);
     else if (error instanceof UsageError) reply = t('error.usage', { usage: usageOf(command, settings.prefix, t) });
     else console.error(`Error en ${command.name}:`, error);
     await message.reply(reply).catch((failure) => console.error('No se pudo responder:', failure));

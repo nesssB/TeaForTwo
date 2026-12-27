@@ -32,7 +32,10 @@ export interface Command {
 
 /** Error que se le enseña a quien escribió el comando. */
 export class UserError extends Error {
-  constructor(readonly key: MessageKey) {
+  constructor(
+    readonly key: MessageKey,
+    readonly values?: Record<string, string>,
+  ) {
     super(key);
   }
 }
