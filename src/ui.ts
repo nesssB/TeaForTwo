@@ -64,7 +64,7 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
       .setCustomId(MUSIC_BUTTONS.toggle)
       .setEmoji(paused ? '▶️' : '⏸️')
       .setLabel(t(paused ? 'music.resume' : 'music.pause'))
-      .setStyle(paused ? ButtonStyle.Primary : ButtonStyle.Secondary),
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(MUSIC_BUTTONS.skip).setEmoji('⏭️').setLabel(t('music.skip')).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(MUSIC_BUTTONS.shuffle)
@@ -72,7 +72,7 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
       .setLabel(t('music.shuffle'))
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(!canShuffle),
-    new ButtonBuilder().setCustomId(MUSIC_BUTTONS.stop).setEmoji('⏹️').setLabel(t('music.stop')).setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId(MUSIC_BUTTONS.stop).setEmoji('⏹️').setLabel(t('music.stop')).setStyle(ButtonStyle.Primary),
   );
 }
 
