@@ -7,7 +7,7 @@ import { NowPlayingCards } from '../src/music/cards.js';
 import type { Music } from '../src/music/music.js';
 import { MUSIC_BUTTONS, musicButtons, trackEmbed } from '../src/ui.js';
 
-const player = { voiceChannelId: 'v', paused: false, queue: { current: {}, tracks: [{}, {}] }, skip: vi.fn(), pause: vi.fn(), resume: vi.fn() };
+const player = { voiceChannelId: 'v', paused: false, queue: { current: {}, tracks: [{}, {}] }, skip: vi.fn(), pause: vi.fn(), resume: vi.fn(), destroy: vi.fn() };
 const shuffle = vi.fn();
 const edit = vi.fn();
 let cards: NowPlayingCards;
@@ -38,6 +38,7 @@ async function press(customId: string, { voice = 'v', messageId = 'card' } = {})
     update: vi.fn().mockResolvedValue(undefined),
     deferUpdate: vi.fn().mockResolvedValue(undefined),
     reply: vi.fn().mockResolvedValue(undefined),
+    followUp: vi.fn().mockResolvedValue(undefined),
   };
   const music = { cards, player: () => player, shuffle } as unknown as Music;
   await handleMusicButton(interaction as unknown as Interaction, { store: new Store(':memory:'), music });
@@ -64,6 +65,20 @@ it('mezcla la cola, o avisa si no hay bastantes canciones', async () => {
 it('dos pulsaciones seguidas en saltar solo saltan una canción', async () => {
   await Promise.all([press(MUSIC_BUTTONS.skip), press(MUSIC_BUTTONS.skip)]);
   expect(player.skip).toHaveBeenCalledExactlyOnceWith(0, false);
+});
+
+it('parar quita la música y los botones, y lo dice una sola vez', async () => {
+  const [{ update, followUp }, second] = await Promise.all([press(MUSIC_BUTTONS.stop), press(MUSIC_BUTTONS.stop)]);
+  expect(player.destroy).toHaveBeenCalledOnce();
+  expect(update).toHaveBeenCalledWith({ components: [] });
+  expect(followUp).toHaveBeenCalledExactlyOnceWith('Listo, he quitado la música.');
+  expect(second.followUp).not.toHaveBeenCalled();
+});
+
+it('parar desde otro canal de voz no quita la música', async () => {
+  const { reply } = await press(MUSIC_BUTTONS.stop, { voice: 'otro' });
+  expect(reply).toHaveBeenCalledWith({ content: expect.stringContaining('mi mismo canal'), flags: 64 });
+  expect(player.destroy).not.toHaveBeenCalled();
 });
 
 it.each([['', 'Entra primero'], ['otro', 'mi mismo canal']])('desde el canal "%s" avisa solo a quien pulsa', async (voice, text) => {
@@ -96,5 +111,5 @@ it('la tarjeta enseña la siguiente canción y si está en pausa', () => {
   expect(trackEmbed(t, track, { next: 'Otra' }).toJSON()).toMatchObject({ author: { name: 'Suena ahora' }, fields: [{ value: 'Otra' }] });
   expect(trackEmbed(t, track, { paused: true }).toJSON()).toMatchObject({ author: { name: 'En pausa' }, fields: [{ value: 'No hay más canciones' }] });
   const buttons = musicButtons(t, { paused: true, canShuffle: false }).toJSON().components;
-  expect(buttons).toMatchObject([{ label: 'Seguir' }, { label: 'Saltar' }, { label: 'Mezclar', disabled: true }]);
+  expect(buttons).toMatchObject([{ label: 'Seguir' }, { label: 'Saltar' }, { label: 'Mezclar', disabled: true }, { label: 'Parar' }]);
 });

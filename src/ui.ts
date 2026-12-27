@@ -56,7 +56,7 @@ export function formatDuration(ms: number): string {
   return parts.map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0'))).join(':');
 }
 
-export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle' };
+export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle', stop: 'music:stop' };
 
 export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boolean; canShuffle: boolean }): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -72,6 +72,7 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
       .setLabel(t('music.shuffle'))
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(!canShuffle),
+    new ButtonBuilder().setCustomId(MUSIC_BUTTONS.stop).setEmoji('⏹️').setLabel(t('music.stop')).setStyle(ButtonStyle.Danger),
   );
 }
 

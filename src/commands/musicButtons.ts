@@ -22,6 +22,12 @@ export async function handleMusicButton(interaction: Interaction, { store, music
       music.cards.take(guildId);
       await interaction.update({ components: [] });
       await player.skip(0, false);
+    } else if (customId === MUSIC_BUTTONS.stop) {
+      music.cards.take(guildId);
+      await interaction.update({ components: [] });
+      await player.destroy();
+      // A la vista de todos, como al usar el comando.
+      await interaction.followUp(t('music.stopped'));
     } else if (customId === MUSIC_BUTTONS.shuffle) {
       const count = await shuffleQueue(music, player);
       await interaction.reply({ content: t('music.shuffled', { count }), flags: MessageFlags.Ephemeral });
