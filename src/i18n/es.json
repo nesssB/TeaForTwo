@@ -1,0 +1,7 @@
+{
+  "help.title": "TeaForTwo: comandos",
+  "help.general": "General",
+  "help.legal": "TeaForTwo no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie implicado oficialmente en la producción o gestión de sus productos.",
+  "help.ayuda": "Muestra esta ayuda",
+  "error.unexpected": "Algo ha fallado. Prueba otra vez; si se repite, mira el registro del bot."
+}
