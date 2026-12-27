@@ -1,7 +1,11 @@
-import { EmbedBuilder, escapeMarkdown } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
+import type { TrackInfo } from 'lavalink-client';
 import type { Translate } from './i18n/index.js';
+import type { Build, PickedComp } from './tft/comps.js';
 import type { Patch } from './tft/patch.js';
 import type { PatchUpdate } from './tft/patchUpdates.js';
+import { type NameKind, translateName } from './tft/riotNames.js';
+import { COMPS_URL } from './tft/tftactics.js';
 
 /** Colores de la estética Arcano. */
 export const COLORS = { primary: 0x8e5be8, accent: 0xe3b94f };
@@ -39,4 +43,91 @@ function shorten(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.lastIndexOf('\n', max);
   return `${text.slice(0, cut > 0 ? cut : max)}\n…`;
+}
+
+export function shortTitle(title: string): string {
+  return escapeMarkdown(title.length > 100 ? `${title.slice(0, 99)}…` : title);
+}
+
+export function formatDuration(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  if (parts[0] === 0) parts.shift();
+  return parts.map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0'))).join(':');
+}
+
+export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle' };
+
+export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boolean; canShuffle: boolean }): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(MUSIC_BUTTONS.toggle)
+      .setEmoji(paused ? '▶️' : '⏸️')
+      .setLabel(t(paused ? 'music.resume' : 'music.pause'))
+      .setStyle(paused ? ButtonStyle.Primary : ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(MUSIC_BUTTONS.skip).setEmoji('⏭️').setLabel(t('music.skip')).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId(MUSIC_BUTTONS.shuffle)
+      .setEmoji('🔀')
+      .setLabel(t('music.shuffle'))
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(!canShuffle),
+  );
+}
+
+const QUEUE_SHOWN = 10;
+
+/** La canción que suena y las siguientes, hasta diez. */
+export function queueEmbed(t: Translate, current: Partial<TrackInfo>, next: Partial<TrackInfo>[]): EmbedBuilder {
+  const line = (track: Partial<TrackInfo>) => `${shortTitle(track.title ?? '?')} · ${trackLength(t, track)}`;
+  const lines = next.slice(0, QUEUE_SHOWN).map((track, i) => `${i + 1}. ${line(track)}`);
+  if (lines.length === 0) lines.push(t('music.nextNone'));
+  if (next.length > QUEUE_SHOWN) lines.push(t('music.queueMore', { count: next.length - QUEUE_SHOWN }));
+  return new EmbedBuilder()
+    .setColor(COLORS.primary)
+    .setTitle(t('music.queueTitle'))
+    .setDescription(`**${t('music.nowPlaying')}:** ${line(current)}\n\n${lines.join('\n')}`);
+}
+
+function trackLength(t: Translate, track: Partial<TrackInfo>): string {
+  return track.isStream ? t('music.live') : formatDuration(track.duration ?? 0);
+}
+
+export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = false, radio = false }: { next?: string; paused?: boolean; radio?: boolean } = {}): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.primary)
+    .setAuthor({ name: `${t(paused ? 'music.paused' : 'music.nowPlaying')}${radio ? ` · ${t('music.radio')}` : ''}` })
+    .setTitle(shortTitle(track.title))
+    .addFields({ name: t('music.next'), value: next ? shortTitle(next) : t('music.nextNone') })
+    .setFooter({ text: `${track.author} · ${trackLength(t, track)}`.slice(0, 2048) });
+  if (track.uri?.startsWith('https://')) embed.setURL(track.uri);
+  if (track.artworkUrl?.startsWith('https://')) embed.setThumbnail(track.artworkUrl);
+  return embed;
+}
+
+/** "**Ahri**: Guantelete enjoyado, Diente de Nashor ×2" */
+function buildLine({ champion, items }: Build, translate: (name: string) => string): string {
+  const counted = [...new Set(items)].map((item) => {
+    const count = items.filter((other) => other === item).length;
+    return count > 1 ? `${translate(item)} ×${count}` : translate(item);
+  });
+  return `**${escapeMarkdown(champion)}**: ${escapeMarkdown(counted.join(', '))}`;
+}
+
+export function compEmbed(t: Translate, locale: string, comp: PickedComp): EmbedBuilder {
+  const translate = (kind: NameKind) => (name: string) => translateName(comp.translations, locale, kind, name);
+  const code = comp.code ? `\`\`\`\n${comp.code}\n\`\`\`${t('comp.how')}` : t('comp.noCode');
+  const source = `${t('comp.source', { patch: comp.patch })} [TFTactics](${COMPS_URL})`;
+  const embed = new EmbedBuilder()
+    .setColor(comp.tier === 'S' ? COLORS.accent : COLORS.primary)
+    .setTitle(t('comp.title', { name: escapeMarkdown(comp.name).slice(0, 200), tier: comp.tier }))
+    .setDescription(comp.style ? `**${escapeMarkdown(comp.style)}**\n${source}` : source)
+    .addFields({ name: t('comp.champions'), value: escapeMarkdown(comp.champions.join(', ')).slice(0, 1024) });
+  if (comp.builds?.length) {
+    embed.addFields({ name: t('comp.items'), value: comp.builds.map((build) => buildLine(build, translate('items'))).join('\n').slice(0, 1024) });
+  }
+  if (comp.traits.length > 0) {
+    embed.addFields({ name: t('comp.traits'), value: escapeMarkdown(comp.traits.map(translate('traits')).join(', ')).slice(0, 1024) });
+  }
+  return embed.addFields({ name: t('comp.code'), value: code });
 }

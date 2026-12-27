@@ -8,15 +8,19 @@ export const helpCommand: Command = {
   aliases: ['help'],
   help: 'help.ayuda',
   async run({ message, settings, t }) {
-    const list = (admin: boolean) =>
+    const list = (section: 'general' | 'music' | 'admin') =>
       commands
-        .filter((command) => Boolean(command.admin) === admin)
+        .filter((command) => (command.admin ? 'admin' : (command.group ?? 'general')) === section)
         .map((command) => `\`${usageOf(command, settings.prefix, t)}\` ${t(command.help)}`)
         .join('\n');
     const embed = new EmbedBuilder()
       .setColor(COLORS.primary)
       .setTitle(t('help.title'))
-      .addFields({ name: t('help.general'), value: list(false) }, { name: t('help.admin'), value: list(true) })
+      .addFields(
+        { name: t('help.general'), value: list('general') },
+        { name: t('help.music'), value: list('music') },
+        { name: t('help.admin'), value: list('admin') },
+      )
       .setFooter({ text: t('help.legal') });
     await message.reply({ embeds: [embed] });
   },

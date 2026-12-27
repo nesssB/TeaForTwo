@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { CompList } from '../tft/comps.js';
 
 export interface GuildSettings {
   guildId: string;
@@ -11,6 +12,10 @@ export interface GuildSettings {
   lastPatch: string | null;
   /** Mensaje de ese parche, del que cuelga el hilo de actualizaciones. */
   patchMessageId: string | null;
+  /** Único canal donde funciona la música; null si vale cualquiera. */
+  musicChannelId: string | null;
+  /** Volumen de la música, de 0 a 100. */
+  volume: number;
 }
 
 /** Configuración de cada servidor. Está en base de datos para que la futura web pueda cambiarla. */
@@ -27,18 +32,26 @@ export class Store {
         prefix TEXT NOT NULL DEFAULT '.',
         patch_channel_id TEXT,
         last_patch TEXT,
-        patch_message_id TEXT
+        patch_message_id TEXT,
+        music_channel_id TEXT,
+        volume INTEGER NOT NULL DEFAULT 60
       );
       CREATE TABLE IF NOT EXISTS announced_updates (
         guild_id TEXT NOT NULL,
         update_key TEXT NOT NULL,
         PRIMARY KEY (guild_id, update_key)
+      );
+      CREATE TABLE IF NOT EXISTS comp_list (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        value TEXT NOT NULL,
+        saved_at INTEGER NOT NULL
       )
     `);
-    // Bases de datos creadas antes de que existieran los hilos.
+    // Columnas que les faltan a las bases de datos de versiones anteriores.
     const columns = this.db.prepare('PRAGMA table_info(guilds)').all();
-    if (!columns.some((column) => column.name === 'patch_message_id')) {
-      this.db.exec('ALTER TABLE guilds ADD COLUMN patch_message_id TEXT');
+    const added = { patch_message_id: 'TEXT', music_channel_id: 'TEXT', volume: 'INTEGER NOT NULL DEFAULT 60' };
+    for (const [name, type] of Object.entries(added)) {
+      if (!columns.some((column) => column.name === name)) this.db.exec(`ALTER TABLE guilds ADD COLUMN ${name} ${type}`);
     }
   }
 
@@ -53,6 +66,8 @@ export class Store {
       patchChannelId: row.patch_channel_id as string | null,
       lastPatch: row.last_patch as string | null,
       patchMessageId: row.patch_message_id as string | null,
+      musicChannelId: row.music_channel_id as string | null,
+      volume: Number(row.volume),
     };
   }
 
@@ -76,6 +91,16 @@ export class Store {
       .run(patch, messageId, guildId);
   }
 
+  setMusicChannel(guildId: string, channelId: string | null): void {
+    this.guild(guildId);
+    this.db.prepare('UPDATE guilds SET music_channel_id = ? WHERE guild_id = ?').run(channelId, guildId);
+  }
+
+  setVolume(guildId: string, volume: number): void {
+    this.guild(guildId);
+    this.db.prepare('UPDATE guilds SET volume = ? WHERE guild_id = ?').run(volume, guildId);
+  }
+
   wasUpdateAnnounced(guildId: string, key: string): boolean {
     return Boolean(
       this.db.prepare('SELECT 1 FROM announced_updates WHERE guild_id = ? AND update_key = ?').get(guildId, key),
@@ -84,6 +109,18 @@ export class Store {
 
   markUpdateAnnounced(guildId: string, key: string): void {
     this.db.prepare('INSERT OR IGNORE INTO announced_updates (guild_id, update_key) VALUES (?, ?)').run(guildId, key);
+  }
+
+  /** Última lista de composiciones leída, común a todos los servidores. */
+  compList(): { value: CompList; savedAt: number } | null {
+    const row = this.db.prepare('SELECT value, saved_at FROM comp_list WHERE id = 1').get();
+    return row ? { value: JSON.parse(String(row.value)) as CompList, savedAt: Number(row.saved_at) } : null;
+  }
+
+  saveCompList(value: CompList, savedAt: number): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO comp_list (id, value, saved_at) VALUES (1, ?, ?)')
+      .run(JSON.stringify(value), savedAt);
   }
 
   close(): void {

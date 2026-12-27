@@ -10,7 +10,7 @@ export interface Patch {
 }
 
 const ORIGIN = 'https://teamfighttactics.leagueoflegends.com';
-const RIOT_LOCALES: Record<string, string> = { es: 'es-es', en: 'en-us' };
+export const RIOT_LOCALES: Record<string, string> = { es: 'es-es', en: 'en-us' };
 
 export function comparePatches(a: string, b: string): number {
   const [aSet = 0, aPatch = 0] = a.split('.').map(Number);
@@ -51,7 +51,7 @@ export function readMeta(html: string, property: string): string | null {
   return null;
 }
 
-async function getPage(url: string): Promise<string> {
+export async function getPage(url: string): Promise<string> {
   const response = await fetch(url, {
     headers: { 'user-agent': 'TeaForTwo Discord bot' },
     signal: AbortSignal.timeout(20_000),

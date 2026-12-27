@@ -1,0 +1,37 @@
+# Configuración de Lavalink, el servidor que descarga y envía la música.
+server:
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  plugins:
+    # YouTube: la fuente de Lavalink está obsoleta y hace falta este plugin.
+    # Con la versión publicada (1.18.2) YouTube no suena, así que se usa una versión de desarrollo fija.
+    - dependency: "dev.lavalink.youtube:youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177"
+      snapshot: true
+  server:
+    password: "${LAVALINK_PASSWORD:teafortwo}"
+    sources:
+      youtube: false
+      soundcloud: true
+      bandcamp: true
+      twitch: false
+      vimeo: false
+      nico: false
+      # Desactivadas a propósito: con ellas se podrían pedir archivos o direcciones de la red de casa.
+      http: false
+      local: false
+
+plugins:
+  youtube:
+    enabled: true
+    clients: [MUSIC, TV, WEB, ANDROID_VR]
+    # Descifra las direcciones de YouTube. Es el servicio yt-cipher de compose.yaml.
+    remoteCipher:
+      url: "http://yt-cipher:8001"
+      password: "${LAVALINK_PASSWORD:teafortwo}"
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO

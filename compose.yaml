@@ -5,8 +5,35 @@ services:
     init: true
     restart: unless-stopped
     env_file: .env
+    environment:
+      LAVALINK_HOST: lavalink
+    depends_on:
+      - lavalink
     volumes:
       - data:/app/data
+
+  # Servidor de música.
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.3.0-alpine
+    restart: unless-stopped
+    environment:
+      _JAVA_OPTIONS: -Xmx512M
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-teafortwo}
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+    # Solo accesible desde este PC, para poder usar "npm run dev".
+    ports:
+      - 127.0.0.1:2333:2333
+    depends_on:
+      - yt-cipher
+
+  # Lo usa Lavalink para YouTube.
+  yt-cipher:
+    image: ghcr.io/kikkia/yt-cipher:master
+    restart: unless-stopped
+    environment:
+      API_TOKEN: ${LAVALINK_PASSWORD:-teafortwo}
+      OVERRIDE_PLAYER_VARIANT: IAS
 
 volumes:
   data:
