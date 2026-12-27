@@ -71,7 +71,13 @@ export class Music {
   async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string): Promise<SearchResult | null> {
     const player =
       this.player(voice.guild.id) ??
-      this.manager.createPlayer({ guildId: voice.guild.id, voiceChannelId: voice.id, textChannelId, selfDeaf: true, volume: 60 });
+      this.manager.createPlayer({
+        guildId: voice.guild.id,
+        voiceChannelId: voice.id,
+        textChannelId,
+        selfDeaf: true,
+        volume: this.store.guild(voice.guild.id).volume,
+      });
     const idle = () => !player.queue.current && player.queue.tracks.length === 0;
     try {
       const result = (await player.search({ query }, { id: userId })) as SearchResult;

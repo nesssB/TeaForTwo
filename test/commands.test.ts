@@ -20,6 +20,9 @@ const skip = vi.fn();
 const destroy = vi.fn();
 const shuffle = vi.fn();
 const moveCard = vi.fn();
+const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn() };
+let paused: boolean;
+let waiting: { info: { title: string; duration: number } }[];
 /** Canal de voz en el que ya está el bot; null si no hay música. */
 let playingIn: string | null;
 let lavalinkReady: boolean;
@@ -31,6 +34,9 @@ beforeEach(() => {
   enqueue.mockReset().mockResolvedValue({ loadType: 'search', tracks: [{ info: { title: 'Canción' } }] });
   skip.mockReset();
   destroy.mockReset();
+  for (const control of Object.values(controls)) control.mockReset();
+  paused = false;
+  waiting = [1, 2].map((n) => ({ info: { title: `Canción ${n}`, duration: 61_000 } }));
   playingIn = null;
   lavalinkReady = true;
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -46,7 +52,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     enqueue,
     shuffle,
     moveCard,
-    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: {}, tracks: [{}, {}] }, skip, destroy } : undefined),
+    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, ...controls, skip, destroy } : undefined),
   } as unknown as Music;
   const message = {
     content,
@@ -250,6 +256,41 @@ describe('música', () => {
   });
 });
 
+it('.pausa y .sigue no repiten lo que ya está hecho', async () => {
+  playingIn = 'v';
+  await run('.sigue', { voice: 'v' });
+  expect(controls.resume).not.toHaveBeenCalled();
+  expect((await run('.pausa', { voice: 'v' })).text).toContain('En pausa.');
+  paused = true;
+  await run('.pausa', { voice: 'v' });
+  expect(controls.pause).toHaveBeenCalledOnce();
+  expect((await run('.sigue', { voice: 'v' })).text).toContain('Sigue la música.');
+  expect(controls.resume).toHaveBeenCalledOnce();
+});
+
+it('.cola enseña diez canciones y cuántas faltan, aunque no estés en el canal de voz', async () => {
+  expect((await run('.cola')).text).toContain('No está sonando nada');
+  playingIn = 'v';
+  expect((await run('.cola')).text).toContain('Actual · 0:05\\n\\n1. Canción 1 · 1:01\\n2. Canción 2 · 1:01"');
+  waiting = Array.from({ length: 13 }, (_, i) => ({ info: { title: `C${i + 1}`, duration: 0 } }));
+  const { text } = await run('.cola');
+  expect(text).toContain('10. C10 · 0:00\\n… y 3 más');
+  expect(text).not.toContain('C11');
+  waiting = [];
+  expect((await run('.cola')).text).toContain('No hay más canciones');
+});
+
+it('.volumen cambia el volumen y lo recuerda', async () => {
+  expect((await run('.volumen')).text).toContain('Volumen: 60 %');
+  expect((await run('.volumen 30', { voice: 'v' })).text).toContain('No está sonando nada');
+  playingIn = 'v';
+  for (const wrong of ['101', '-5', 'alto', '1.5']) expect((await run(`.volumen ${wrong}`, { voice: 'v' })).text).toContain('Se usa así');
+  expect(controls.setVolume).not.toHaveBeenCalled();
+  expect((await run('.volumen 30', { voice: 'v' })).text).toContain('Volumen: 30 %');
+  expect(controls.setVolume).toHaveBeenCalledExactlyOnceWith(30);
+  expect(store.guild('g').volume).toBe(30);
+});
+
 it('.mezcla baraja solo desde el mismo canal de voz', async () => {
   playingIn = 'v';
   shuffle.mockReset().mockResolvedValue(2);
@@ -263,7 +304,7 @@ describe('.canalmusica', () => {
     moveCard.mockReset();
     expect((await run('.canalmusica <#42>', { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
-    for (const command of ['.play x', '.salta', '.mezcla', '.para']) {
+    for (const command of ['.play x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.para']) {
       expect((await run(command, { voice: 'v', channelId: '7' })).text).toContain('tienes que ir a <#42>');
     }
     expect(enqueue).not.toHaveBeenCalled();

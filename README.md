@@ -38,6 +38,9 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | `.compo-double [S\|A] [estilo] [campeón o rasgo] [item:objeto]` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten. El tier y el estilo valen para las dos; el campeón, rasgo u objeto, para una al menos |
 | `.play <nombre o enlace>` | Pone una canción o una lista en tu canal de voz. También `.p` |
 | `.salta` | Pasa a la siguiente canción. También `.skip` |
+| `.pausa` y `.sigue` | Pausan la música y la reanudan. También `.pause` y `.resume` |
+| `.cola` | Muestra la canción que suena y las diez siguientes. También `.queue` |
+| `.volumen [0-100]` | Cambia el volumen, que se recuerda para la próxima vez; sin número, dice cuál es. También `.volume` |
 | `.mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual. También `.shuffle` |
 | `.para` | Quita la música y sale del canal de voz. También `.stop` |
 | `.parche` | Muestra el último parche de TFT |

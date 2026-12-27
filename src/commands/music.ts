@@ -1,7 +1,7 @@
 import { type GuildMember, PermissionFlagsBits, type VoiceBasedChannel } from 'discord.js';
 import type { Player } from 'lavalink-client';
 import { Music } from '../music/music.js';
-import { shortTitle } from '../ui.js';
+import { queueEmbed, shortTitle } from '../ui.js';
 import { channelArg, type Command, UsageError, UserError } from './types.js';
 
 const NEEDED = [
@@ -68,6 +68,58 @@ export const musicCommands: Command[] = [
       // false: con una sola canción en la cola, saltar equivale a terminar.
       await activePlayer(music, message.guildId, message.member).skip(0, false);
       await message.reply(t('music.skipped'));
+    },
+  },
+  {
+    name: 'pausa',
+    aliases: ['pause'],
+    group: 'music',
+    help: 'help.pausa',
+    async run({ message, music, t }) {
+      const player = activePlayer(music, message.guildId, message.member);
+      if (!player.paused) await player.pause();
+      await message.reply(t('music.pausedNow'));
+    },
+  },
+  {
+    name: 'sigue',
+    aliases: ['resume'],
+    group: 'music',
+    help: 'help.sigue',
+    async run({ message, music, t }) {
+      const player = activePlayer(music, message.guildId, message.member);
+      if (player.paused) await player.resume();
+      await message.reply(t('music.resumed'));
+    },
+  },
+  {
+    name: 'cola',
+    aliases: ['queue'],
+    group: 'music',
+    help: 'help.cola',
+    async run({ message, music, t }) {
+      const queue = music.player(message.guildId)?.queue;
+      if (!queue?.current) throw new UserError('music.nothing');
+      await message.reply({ embeds: [queueEmbed(t, queue.current.info, queue.tracks.map((track) => track.info))] });
+    },
+  },
+  {
+    name: 'volumen',
+    aliases: ['volume'],
+    group: 'music',
+    help: 'help.volumen',
+    usage: 'usage.volumen',
+    async run({ message, args, music, settings, store, t }) {
+      if (!args) {
+        await message.reply(t('music.volume', { volume: settings.volume }));
+        return;
+      }
+      const match = /^(\d{1,3})\s*%?$/.exec(args);
+      const volume = Number(match?.[1]);
+      if (!match || volume > 100) throw new UsageError();
+      await activePlayer(music, message.guildId, message.member).setVolume(volume);
+      store.setVolume(message.guildId, volume);
+      await message.reply(t('music.volume', { volume }));
     },
   },
   {

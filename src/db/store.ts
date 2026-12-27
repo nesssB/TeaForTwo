@@ -14,6 +14,8 @@ export interface GuildSettings {
   patchMessageId: string | null;
   /** Único canal donde funciona la música; null si vale cualquiera. */
   musicChannelId: string | null;
+  /** Volumen de la música, de 0 a 100. */
+  volume: number;
 }
 
 /** Configuración de cada servidor. Está en base de datos para que la futura web pueda cambiarla. */
@@ -31,7 +33,8 @@ export class Store {
         patch_channel_id TEXT,
         last_patch TEXT,
         patch_message_id TEXT,
-        music_channel_id TEXT
+        music_channel_id TEXT,
+        volume INTEGER NOT NULL DEFAULT 60
       );
       CREATE TABLE IF NOT EXISTS announced_updates (
         guild_id TEXT NOT NULL,
@@ -46,8 +49,9 @@ export class Store {
     `);
     // Columnas que les faltan a las bases de datos de versiones anteriores.
     const columns = this.db.prepare('PRAGMA table_info(guilds)').all();
-    for (const name of ['patch_message_id', 'music_channel_id']) {
-      if (!columns.some((column) => column.name === name)) this.db.exec(`ALTER TABLE guilds ADD COLUMN ${name} TEXT`);
+    const added = { patch_message_id: 'TEXT', music_channel_id: 'TEXT', volume: 'INTEGER NOT NULL DEFAULT 60' };
+    for (const [name, type] of Object.entries(added)) {
+      if (!columns.some((column) => column.name === name)) this.db.exec(`ALTER TABLE guilds ADD COLUMN ${name} ${type}`);
     }
   }
 
@@ -63,6 +67,7 @@ export class Store {
       lastPatch: row.last_patch as string | null,
       patchMessageId: row.patch_message_id as string | null,
       musicChannelId: row.music_channel_id as string | null,
+      volume: Number(row.volume),
     };
   }
 
@@ -89,6 +94,11 @@ export class Store {
   setMusicChannel(guildId: string, channelId: string | null): void {
     this.guild(guildId);
     this.db.prepare('UPDATE guilds SET music_channel_id = ? WHERE guild_id = ?').run(channelId, guildId);
+  }
+
+  setVolume(guildId: string, volume: number): void {
+    this.guild(guildId);
+    this.db.prepare('UPDATE guilds SET volume = ? WHERE guild_id = ?').run(volume, guildId);
   }
 
   wasUpdateAnnounced(guildId: string, key: string): boolean {

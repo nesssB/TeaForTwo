@@ -75,14 +75,31 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
   );
 }
 
+const QUEUE_SHOWN = 10;
+
+/** La canción que suena y las siguientes, hasta diez. */
+export function queueEmbed(t: Translate, current: Partial<TrackInfo>, next: Partial<TrackInfo>[]): EmbedBuilder {
+  const line = (track: Partial<TrackInfo>) => `${shortTitle(track.title ?? '?')} · ${trackLength(t, track)}`;
+  const lines = next.slice(0, QUEUE_SHOWN).map((track, i) => `${i + 1}. ${line(track)}`);
+  if (lines.length === 0) lines.push(t('music.nextNone'));
+  if (next.length > QUEUE_SHOWN) lines.push(t('music.queueMore', { count: next.length - QUEUE_SHOWN }));
+  return new EmbedBuilder()
+    .setColor(COLORS.primary)
+    .setTitle(t('music.queueTitle'))
+    .setDescription(`**${t('music.nowPlaying')}:** ${line(current)}\n\n${lines.join('\n')}`);
+}
+
+function trackLength(t: Translate, track: Partial<TrackInfo>): string {
+  return track.isStream ? t('music.live') : formatDuration(track.duration ?? 0);
+}
+
 export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = false }: { next?: string; paused?: boolean } = {}): EmbedBuilder {
-  const length = track.isStream ? t('music.live') : formatDuration(track.duration);
   const embed = new EmbedBuilder()
     .setColor(COLORS.primary)
     .setAuthor({ name: t(paused ? 'music.paused' : 'music.nowPlaying') })
     .setTitle(shortTitle(track.title))
     .addFields({ name: t('music.next'), value: next ? shortTitle(next) : t('music.nextNone') })
-    .setFooter({ text: `${track.author} · ${length}`.slice(0, 2048) });
+    .setFooter({ text: `${track.author} · ${trackLength(t, track)}`.slice(0, 2048) });
   if (track.uri?.startsWith('https://')) embed.setURL(track.uri);
   if (track.artworkUrl?.startsWith('https://')) embed.setThumbnail(track.artworkUrl);
   return embed;
