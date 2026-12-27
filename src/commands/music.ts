@@ -1,8 +1,15 @@
-import type { GuildMember, VoiceBasedChannel } from 'discord.js';
+import { type GuildMember, PermissionFlagsBits, type VoiceBasedChannel } from 'discord.js';
 import type { Player } from 'lavalink-client';
 import { Music } from '../music/music.js';
 import { shortTitle } from '../ui.js';
-import { type Command, UsageError, UserError } from './types.js';
+import { channelArg, type Command, UsageError, UserError } from './types.js';
+
+const NEEDED = [
+  PermissionFlagsBits.ViewChannel,
+  PermissionFlagsBits.SendMessages,
+  PermissionFlagsBits.EmbedLinks,
+  PermissionFlagsBits.ReadMessageHistory,
+];
 
 /** Canal de voz de quien escribe; si el bot ya está en uno, tiene que ser el mismo. */
 function voiceChannel(music: Music, guildId: string, member: GuildMember | null): VoiceBasedChannel {
@@ -84,6 +91,26 @@ export const musicCommands: Command[] = [
       voiceChannel(music, message.guildId, message.member);
       await player.destroy();
       await message.reply(t('music.stopped'));
+    },
+  },
+  {
+    name: 'canalmusica',
+    help: 'help.canalmusica',
+    usage: 'usage.canalmusica',
+    admin: true,
+    async run({ message, args, store, music, t }) {
+      if (args.toLowerCase() === 'no') {
+        store.setMusicChannel(message.guildId, null);
+        await message.reply(t('music.channelOff'));
+        return;
+      }
+      const channel = message.guild.channels.cache.get(channelArg(args));
+      // También vale el chat de un canal de voz.
+      const usable = channel?.isTextBased() && !channel.isThread();
+      if (!usable || !channel.permissionsFor(message.client.user)?.has(NEEDED)) throw new UserError('music.channelBad');
+      store.setMusicChannel(message.guildId, channel.id);
+      music.moveCard(message.guildId, channel.id);
+      await message.reply(t('music.channelSet', { channel: `<#${channel.id}>` }));
     },
   },
 ];

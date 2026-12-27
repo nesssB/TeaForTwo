@@ -19,6 +19,7 @@ const enqueue = vi.fn();
 const skip = vi.fn();
 const destroy = vi.fn();
 const shuffle = vi.fn();
+const moveCard = vi.fn();
 /** Canal de voz en el que ya está el bot; null si no hay música. */
 let playingIn: string | null;
 let lavalinkReady: boolean;
@@ -35,15 +36,16 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true } = {}) {
+async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42' } = {}) {
   const reply = vi.fn().mockResolvedValue(undefined);
   const send = vi.fn().mockResolvedValue({ id: 'm' });
-  const channel = { id: '42', type: ChannelType.GuildText, permissionsFor: () => ({ has: () => canWrite }), send };
+  const channel = { id: '42', type: ChannelType.GuildText, isTextBased: () => true, isThread: () => false, permissionsFor: () => ({ has: () => canWrite }), send };
   const voiceChannel = voice ? { id: voice, client: { user: {} }, permissionsFor: () => ({ has: () => canSpeak }) } : null;
   const music = {
     ready: lavalinkReady,
     enqueue,
     shuffle,
+    moveCard,
     player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: {}, tracks: [{}, {}] }, skip, destroy } : undefined),
   } as unknown as Music;
   const message = {
@@ -51,7 +53,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     reply,
     author: { bot, id: 'u' },
     guildId: 'g',
-    channelId: '42',
+    channelId,
     inGuild: () => guild,
     member: { permissions: { has: () => admin }, voice: { channel: voiceChannel } },
     client: { user: {} },
@@ -244,6 +246,32 @@ it('.mezcla baraja solo desde el mismo canal de voz', async () => {
   expect((await run('.mezcla', { voice: 'otro' })).text).toContain('mi mismo canal');
   expect(shuffle).not.toHaveBeenCalled();
   expect((await run('.shuffle', { voice: 'v' })).text).toContain('He mezclado las 2 canciones');
+});
+
+describe('.canalmusica', () => {
+  it('limita la música a ese canal, y solo la música', async () => {
+    moveCard.mockReset();
+    expect((await run('.canalmusica <#42>', { channelId: '7' })).text).toContain('solo funciona en <#42>');
+    expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
+    for (const command of ['.play x', '.salta', '.mezcla', '.para']) {
+      expect((await run(command, { voice: 'v', channelId: '7' })).text).toContain('tienes que ir a <#42>');
+    }
+    expect(enqueue).not.toHaveBeenCalled();
+    expect((await run('.play x', { voice: 'v' })).text).toContain('Añadida');
+    expect((await run('.parche', { channelId: '7' })).text).toContain('19.2');
+
+    // Se puede quitar desde cualquier canal.
+    await run('.canalmusica no', { channelId: '7' });
+    expect((await run('.play x', { voice: 'v', channelId: '7' })).text).toContain('Añadida');
+  });
+
+  it('rechaza a quien no administra, los canales sin permiso y el uso incorrecto', async () => {
+    expect((await run('.canalmusica <#42>', { admin: false })).text).toContain('Necesitas ser admin');
+    expect((await run('.canalmusica <#42>', { canWrite: false })).text).toContain('No puedo usar ese canal');
+    expect((await run('.canalmusica <#99>')).text).toContain('No puedo usar ese canal');
+    expect((await run('.canalmusica')).text).toContain('Se usa así');
+    expect(store.guild('g').musicChannelId).toBeNull();
+  });
 });
 
 it('.ayuda cabe en los límites de Discord', async () => {

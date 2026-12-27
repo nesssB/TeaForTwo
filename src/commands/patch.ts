@@ -1,6 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { patchEmbed } from '../ui.js';
-import { type Command, UsageError, UserError } from './types.js';
+import { channelArg, type Command, UserError } from './types.js';
 
 const NEEDED = [
   PermissionFlagsBits.ViewChannel,
@@ -34,9 +34,7 @@ export const patchCommands: Command[] = [
         await message.reply(t('patch.channelOff'));
         return;
       }
-      const id = /^<#(\d+)>$/.exec(args)?.[1];
-      if (!id) throw new UsageError();
-      const channel = message.guild.channels.cache.get(id);
+      const channel = message.guild.channels.cache.get(channelArg(args));
       const isText = channel?.type === ChannelType.GuildText || channel?.type === ChannelType.GuildAnnouncement;
       if (!isText || !channel.permissionsFor(message.client.user)?.has(NEEDED)) throw new UserError('patch.channelBad');
 

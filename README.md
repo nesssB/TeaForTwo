@@ -43,6 +43,8 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | `.parche` | Muestra el último parche de TFT |
 | `.canalparches #canal` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
 | `.canalparches no` | Deja de avisar |
+| `.canalmusica #canal` | La música solo funciona en ese canal de texto (requiere Gestionar servidor) |
+| `.canalmusica no` | La música funciona en todos los canales, como al principio |
 
 El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` en `.env`.
 
@@ -64,6 +66,8 @@ La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, 
 
 La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar y mezclar. Solo puede usarlos quien esté en el mismo canal de voz.
 
+Con `.canalmusica` eliges el único canal de texto donde valen los comandos de música; en los demás, el bot dice cuál es. Puede ser el chat de un canal de voz. Si ya hay música sonando, la tarjeta pasa al canal nuevo. Ahí el bot necesita Ver canal, Enviar mensajes, Insertar enlaces y Leer el historial de mensajes.
+
 YouTube no ofrece una forma oficial de hacer esto y a veces cambia algo que lo rompe. Si deja de sonar:
 
 1. Actualiza `yt-cipher`: `docker compose pull yt-cipher` y `docker compose up -d lavalink yt-cipher`.
@@ -73,7 +77,7 @@ La versión del plugin es de desarrollo porque con la última publicada (1.18.2)
 
 ## Datos
 
-La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar el canal en cada una.
+La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
 
 ## Desarrollo
 

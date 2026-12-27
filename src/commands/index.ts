@@ -33,6 +33,10 @@ export async function handleMessage(message: Message, services: Services): Promi
     if (command.admin && !message.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
       throw new UserError('error.admin');
     }
+    const { musicChannelId } = settings;
+    if (command.group === 'music' && musicChannelId && musicChannelId !== message.channelId) {
+      throw new UserError('music.wrongChannel', { channel: `<#${musicChannelId}>` });
+    }
     await command.run({ ...services, message, args, settings, t });
   } catch (error) {
     let reply = t('error.unexpected');

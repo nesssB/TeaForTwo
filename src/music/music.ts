@@ -42,10 +42,7 @@ export class Music {
     this.manager.on('queueEnd', (player) => this.cards.retire(player.guildId));
     this.manager.on('playerPaused', (player) => this.refreshCard(player));
     this.manager.on('playerResumed', (player) => this.refreshCard(player));
-    this.manager.on('trackStart', (player) => {
-      const channel = this.textChannel(player);
-      if (channel) this.cards.show(player.guildId, channel, () => this.card(player));
-    });
+    this.manager.on('trackStart', (player) => this.showCard(player));
     this.manager.on('trackError', (player, track, payload) => {
       console.error('Error al reproducir:', payload.exception);
       const t = translator(this.store.guild(player.guildId).locale);
@@ -103,6 +100,14 @@ export class Music {
     return count;
   }
 
+  /** Si hay música sonando, lleva su tarjeta y sus avisos a otro canal de texto. */
+  moveCard(guildId: string, textChannelId: string): void {
+    const player = this.player(guildId);
+    if (!player || player.textChannelId === textChannelId) return;
+    player.textChannelId = textChannelId;
+    this.showCard(player);
+  }
+
   async shutdown(): Promise<void> {
     await Promise.allSettled([...this.manager.players.values()].map((player) => player.destroy()));
     await this.cards.flush();
@@ -116,6 +121,11 @@ export class Music {
     const { tracks } = player.queue;
     const next = tracks[0]?.info.title;
     return { embeds: [trackEmbed(t, current.info, { next, paused })], components: [musicButtons(t, { paused, canShuffle: tracks.length > 1 })] };
+  }
+
+  private showCard(player: Player): void {
+    const channel = this.textChannel(player);
+    if (channel) this.cards.show(player.guildId, channel, () => this.card(player));
   }
 
   private refreshCard(player: Player): void {

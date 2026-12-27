@@ -27,7 +27,7 @@ export interface Command {
   aliases?: string[];
   help: MessageKey;
   usage?: MessageKey;
-  /** Apartado de la ayuda; sin él, sale en el general. */
+  /** Los de música salen aparte en la ayuda y solo funcionan en el canal de música, si se ha elegido uno. */
   group?: 'music';
   /** Solo para quien tenga el permiso Gestionar servidor. */
   admin?: boolean;
@@ -46,3 +46,10 @@ export class UserError extends Error {
 
 /** Los argumentos no encajan: se responde con la forma de usar el comando. */
 export class UsageError extends Error {}
+
+/** Lee "#canal" en los argumentos y devuelve su id. */
+export function channelArg(args: string): string {
+  const id = /^<#(\d+)>$/.exec(args)?.[1];
+  if (!id) throw new UsageError();
+  return id;
+}
