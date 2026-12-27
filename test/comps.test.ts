@@ -132,9 +132,62 @@ describe('CompSource', () => {
     expect(await comps.knows('polka')).toBe(false);
   });
 
+  describe('parejas', () => {
+    const comp = (name: string, tier: 'S' | 'A', ...champions: string[]) => ({ name, tier, style: 'Fast 8', champions, traits: [] });
+    const names = ['Annie', 'Ashe', 'Zac', 'Vi', 'Lulu'];
+    const pairs = async (comps: CompList['comps'], filter = {}) => {
+      store = new Store(':memory:');
+      fetchComps.mockResolvedValue({ patch: '19.2', comps, names });
+      const found = new Set<string>();
+      for (let i = 0; i < 20; i++) {
+        const pair = await source().pickPair(filter, () => i / 20);
+        if (pair) found.add([pair.first.name, pair.second.name].sort().join('+') + pair.shared.join());
+      }
+      return [...found].sort();
+    };
+
+    it('nunca comparten campeones si se puede evitar', async () => {
+      const comps = [comp('a', 'S', 'Annie', 'Ashe'), comp('b', 'A', 'Ashe', 'Zac'), comp('c', 'A', 'Vi'), comp('d', 'S', 'Annie', 'Vi')];
+      expect(await pairs(comps)).toEqual(['a+c', 'b+c', 'b+d']);
+      expect(await pairs(comps, { search: 'zac' })).toEqual(['b+c', 'b+d']);
+      expect(await pairs(comps, { tier: 'S' })).toEqual(['a+dAnnie']);
+    });
+
+    it('siempre tienen el mismo estilo, aunque compartan algún campeón', async () => {
+      const slow = (six: ReturnType<typeof comp>) => ({ ...six, style: 'Slow Roll (6)' });
+      const comps = [comp('a', 'S', 'Annie', 'Ashe'), comp('b', 'A', 'Annie', 'Zac'), slow(comp('c', 'S', 'Vi')), slow(comp('d', 'A', 'Lulu'))];
+      expect(await pairs(comps)).toEqual(['c+d']);
+      expect(await pairs(comps, { search: 'ashe' })).toEqual(['a+bAnnie']);
+      expect(await pairs(comps, { tier: 'S' })).toEqual([]);
+      const unknown = comps.map((one) => ({ ...one, style: null }));
+      expect(await pairs(unknown)).toEqual([]);
+    });
+
+    it('da la que menos comparte si no hay otra, y nada si solo hay una', async () => {
+      const comps = [comp('a', 'S', 'Annie', 'Ashe', 'Zac'), comp('b', 'S', 'Annie', 'Ashe', 'Vi'), comp('c', 'S', 'Zac', 'Vi', 'Lulu')];
+      expect(await pairs(comps)).toEqual(['a+cZac', 'b+cVi']);
+      expect(await pairs(comps.slice(0, 1))).toEqual([]);
+    });
+  });
+
   it('vuelve a leer una lista guardada antes de que hubiera filtros', async () => {
     store.saveCompList({ patch: '19.2b', comps: [] } as unknown as CompList, time);
     expect((await source().pick())?.name).toBe('primera');
+  });
+
+  it('filtra por estilo, con o sin nivel', async () => {
+    const styled = (name: string, style: string | null) => ({ ...list(name).comps[0]!, style });
+    const comps = [styled('r6', 'Slow Roll (6)'), styled('r7', 'Slow Roll (7)'), styled('f8', 'Fast 8'), styled('nada', null)];
+    fetchComps.mockResolvedValue({ patch: '19.2', comps, names: [] });
+    const all = source();
+    const last = async (style: string) => (await all.pick({ style }, () => 0.99))?.name;
+    expect(await last('reroll 6')).toBe('r6');
+    expect(await last('Slow Roll 6')).toBe('r6');
+    expect(await last('reroll')).toBe('r7');
+    expect(await last('fast 8')).toBe('f8');
+    expect(await last('fast 9')).toBeUndefined();
+    expect(await all.knowsStyle('fast 9')).toBe(false);
+    expect(await all.styles()).toEqual(['Fast 8', 'Slow Roll (6)', 'Slow Roll (7)']);
   });
 
   it('filtra por campeón', async () => {

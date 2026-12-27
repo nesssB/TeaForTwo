@@ -1,11 +1,11 @@
 import { type Message, PermissionFlagsBits } from 'discord.js';
 import { type Translate, translator } from '../i18n/index.js';
-import { compCommand } from './comp.js';
+import { compCommands } from './comp.js';
 import { helpCommand } from './help.js';
 import { patchCommands } from './patch.js';
 import { type Command, type Services, UsageError, UserError } from './types.js';
 
-export const commands: Command[] = [helpCommand, compCommand, ...patchCommands];
+export const commands: Command[] = [helpCommand, ...compCommands, ...patchCommands];
 
 /** Cómo se escribe un comando, por ejemplo ".canalparches <#canal|no>". */
 export function usageOf(command: Command, prefix: string, t: Translate): string {
@@ -15,7 +15,7 @@ export function usageOf(command: Command, prefix: string, t: Translate): string 
 /** Separa ".play algo" en comando y argumentos. "...", ".5" o un comando desconocido devuelven null. */
 export function parseCommand(content: string, prefix: string): { command: Command; args: string } | null {
   if (!content.startsWith(prefix)) return null;
-  const match = /^([a-z]+)(?:\s+([\s\S]*))?$/i.exec(content.slice(prefix.length));
+  const match = /^([a-z]+(?:-[a-z]+)*)(?:\s+([\s\S]*))?$/i.exec(content.slice(prefix.length));
   const name = match?.[1]?.toLowerCase();
   const command = name && commands.find((candidate) => candidate.name === name || candidate.aliases?.includes(name));
   return command ? { command, args: (match?.[2] ?? '').trim() } : null;

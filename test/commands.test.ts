@@ -46,7 +46,7 @@ describe('parseCommand', () => {
     expect(parseCommand('.HELP  hola  mundo ', '.')).toMatchObject({ command: { name: 'ayuda' }, args: 'hola  mundo' });
   });
 
-  it.each(['ayuda', '...', '.', '.5', '. ayuda', '.ayudame', '.constructor'])('ignora "%s"', (content) => {
+  it.each(['ayuda', '...', '.', '.5', '. ayuda', '.ayudame', '.compo-', '.compo-triple', '.constructor'])('ignora "%s"', (content) => {
     expect(parseCommand(content, '.')).toBeNull();
   });
 });
@@ -57,6 +57,20 @@ it('separa el tier y el campeón en cualquier orden', () => {
   expect(parseFilter('Miss  Fortune')).toEqual({ search: 'Miss Fortune' });
   expect(parseFilter('A miss fortune')).toEqual({ tier: 'A', search: 'miss fortune' });
   expect(parseFilter('miss fortune a')).toEqual({ tier: 'A', search: 'miss fortune' });
+});
+
+it.each([
+  ['reroll6', { style: 'reroll 6' }],
+  ['reroll 6', { style: 'reroll 6' }],
+  ['Slow Roll (6)', { style: 'Slow Roll 6' }],
+  ['fast9', { style: 'fast 9' }],
+  ['S fast-8 kayle', { tier: 'S', style: 'fast 8', search: 'kayle' }],
+  ['true damage reroll a', { tier: 'A', style: 'reroll', search: 'true damage' }],
+  ['reroll6 s', { tier: 'S', style: 'reroll 6' }],
+  ['freestyle', { search: 'freestyle' }],
+  ['8-bit', { search: '8-bit' }],
+])('entiende el estilo en "%s"', (args, filter) => {
+  expect(parseFilter(args)).toEqual(filter);
 });
 
 describe('comandos', () => {
@@ -92,8 +106,29 @@ describe('comandos', () => {
     expect((await run('.compo A')).text).toContain('Una A (tier A)');
     expect((await run('.compo ashe')).text).toContain('Una A (tier A)');
     expect((await run('.compo beach pop')).text).toContain('Una S (tier S)');
-    expect((await run('.compo S ashe')).text).toContain('no hay ninguna composición así con ashe');
+    expect((await run('.compo S ashe')).text).toContain('no hay ninguna composición con ashe y esos filtros');
+    expect((await run('.compo fast8')).text).toContain('Una S (tier S)');
+    expect((await run('.compo fast9')).text).toContain('no hay composiciones fast 9. Estilos disponibles: Fast 8.');
+    expect((await run('.compo A fast8')).text).toContain('con esos filtros');
     expect((await run('.compo nadie')).text).toContain('No conozco ningún campeón ni rasgo');
+  });
+
+  it('.compo-double da dos composiciones con sus códigos', async () => {
+    const comps = ['Annie', 'Ashe'].map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: [] }));
+    fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
+    const { reply, text } = await run('.compo-double');
+    expect(reply.mock.calls[0]![0].embeds).toHaveLength(2);
+    expect(text).toContain('Dos composiciones Fast 8 para Double Up, sin campeones en común');
+    expect(text).toContain('Jugador 1');
+    expect(text).toContain('02' + '3f0' + '0'.repeat(27) + 'TFTSet19');
+    expect(text).toContain('02' + '3f2' + '0'.repeat(27) + 'TFTSet19');
+    expect((await run('.compo-double S')).text).toContain('no hay ninguna composición con esos filtros');
+  });
+
+  it('.compo-double explica que no hay pareja con el mismo estilo', async () => {
+    const comps = ['Annie', 'Ashe'].map((name) => ({ name, tier: 'A', style: `Para ${name}`, champions: [name], traits: [] }));
+    fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
+    expect((await run('.compo-double annie')).text).toContain('ninguna tiene pareja con el mismo estilo');
   });
 
   it('.compo avisa si no hay ninguna lista', async () => {

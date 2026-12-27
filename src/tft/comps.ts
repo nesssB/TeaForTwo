@@ -1,5 +1,5 @@
 import type { Store } from '../db/store.js';
-import { matchNames } from './names.js';
+import { matchNames, nameKey } from './names.js';
 import { teamCode } from './planner.js';
 
 export type Tier = 'S' | 'A';
@@ -25,11 +25,31 @@ export interface CompList {
 /** Condiciones que debe cumplir la composición. Las que faltan no filtran. */
 export interface CompFilter {
   tier?: Tier;
+  /** Estilo de juego: "reroll6", "fast 8", o solo "reroll" para cualquier nivel. */
+  style?: string;
   /** Nombre de un campeón o de un rasgo. */
   search?: string;
 }
 
+/** "Slow Roll (6)", "reroll 6" y "reroll6" son la misma clave. */
+function styleKey(style: string): string {
+  return nameKey(style).replace(/^(slow|re)?roll/, 'reroll').replace('estandar', 'standard');
+}
+
+function hasStyle(comp: Comp, style: string): boolean {
+  const key = comp.style && styleKey(comp.style);
+  const wanted = styleKey(style);
+  return Boolean(key) && (key === wanted || (!/\d/.test(wanted) && key!.startsWith(wanted)));
+}
+
 export type PickedComp = Comp & { patch: string; code: string | null };
+
+export interface CompPair {
+  first: PickedComp;
+  second: PickedComp;
+  /** Campeones que están en las dos. */
+  shared: string[];
+}
 
 const DAY = 24 * 60 * 60_000;
 const RETRY = 60 * 60_000;
@@ -46,22 +66,61 @@ export class CompSource {
   ) {}
 
   /** Una composición al azar, o null si ninguna cumple el filtro. */
-  async pick({ tier, search }: CompFilter = {}, random = Math.random): Promise<PickedComp | null> {
-    const { patch, comps, names } = await this.list();
-    const wanted = search && matchNames(search, names);
-    const all = comps
-      .filter((comp) => !tier || comp.tier === tier)
-      .filter((comp) => !wanted || [...comp.champions, ...comp.traits].some((name) => wanted.includes(name)))
-      .map((comp) => ({ ...comp, patch, code: teamCode(comp.champions, Number.parseInt(patch, 10)) }));
-    // Mejor una que se pueda pegar, si la hay.
-    const ready = all.filter((comp) => comp.code);
-    const pool = ready.length > 0 ? ready : all;
-    return pool[Math.floor(random() * pool.length)] ?? null;
+  async pick(filter: CompFilter = {}, random = Math.random): Promise<PickedComp | null> {
+    const { matching } = await this.candidates(filter);
+    return matching[Math.floor(random() * matching.length)] ?? null;
+  }
+
+  /**
+   * Dos composiciones al azar que se juegan igual ("Fast 8" las dos) y no comparten campeones. Si no hubiera
+   * ninguna pareja así, da una de las que menos comparten, siempre con el mismo estilo.
+   * El tier y el estilo valen para las dos y la búsqueda, para una al menos.
+   */
+  async pickPair(filter: CompFilter = {}, random = Math.random): Promise<CompPair | null> {
+    const { all, matching } = await this.candidates(filter);
+    let best: CompPair[] = [];
+    let least = Infinity;
+    for (const first of matching) {
+      for (const second of all) {
+        if (first === second || !first.style || first.style !== second.style) continue;
+        const shared = first.champions.filter((champion) => second.champions.includes(champion));
+        if (shared.length < least) {
+          least = shared.length;
+          best = [];
+        }
+        if (shared.length === least) best.push({ first, second, shared });
+      }
+    }
+    return best[Math.floor(random() * best.length)] ?? null;
+  }
+
+  async knowsStyle(style: string): Promise<boolean> {
+    return (await this.list()).comps.some((comp) => hasStyle(comp, style));
   }
 
   /** Si lo escrito es un campeón o un rasgo del set. */
   async knows(search: string): Promise<boolean> {
     return matchNames(search, (await this.list()).names).length > 0;
+  }
+
+  /** Los estilos que tiene alguna composición ahora mismo. */
+  async styles(): Promise<string[]> {
+    const styles = (await this.list()).comps.flatMap((comp) => comp.style ?? []);
+    return [...new Set(styles)].sort();
+  }
+
+  /** Las composiciones del tier y estilo pedidos y, de ellas, las que cumplen también la búsqueda. */
+  private async candidates({ tier, style, search }: CompFilter): Promise<{ all: PickedComp[]; matching: PickedComp[] }> {
+    const { patch, comps, names } = await this.list();
+    const every = comps
+      .filter((comp) => (!tier || comp.tier === tier) && (!style || hasStyle(comp, style)))
+      .map((comp) => ({ ...comp, patch, code: teamCode(comp.champions, Number.parseInt(patch, 10)) }));
+    const wanted = search && matchNames(search, names);
+    const matches = (comp: Comp) => !wanted || [...comp.champions, ...comp.traits].some((name) => wanted.includes(name));
+    // Mejor las que se puedan pegar, si las hay.
+    const ready = every.filter((comp) => comp.code);
+    const all = ready.some(matches) ? ready : every;
+    return { all, matching: all.filter(matches) };
   }
 
   private async list(): Promise<CompList> {
