@@ -12,6 +12,7 @@ WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-RUN mkdir data && chown node:node data
+# npm solo hace falta para construir; sin él hay menos que atacar.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx && mkdir data && chown node:node data
 USER node
 CMD ["node", "dist/index.js"]

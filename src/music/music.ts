@@ -8,6 +8,8 @@ import { NowPlayingCards } from './cards.js';
 import { isFromRadio, type Radio, remember, similarTracks } from './radio.js';
 
 const LEAVE_AFTER_MS = 120_000;
+/** Canciones que puede pedir la gente; las de la radio no cuentan. */
+export const MAX_QUEUE = 500;
 
 /** Reproduce música con Lavalink. Sale del canal de voz si se queda solo o sin canciones. */
 export class Music {
@@ -71,13 +73,19 @@ export class Music {
     return this.manager.getPlayer(guildId);
   }
 
+  /** Cuántas canciones más se pueden pedir. */
+  room(guildId: string): number {
+    const waiting = this.player(guildId)?.queue.tracks.filter((track) => !isFromRadio(track)).length ?? 0;
+    return Math.max(0, MAX_QUEUE - waiting);
+  }
+
   static canJoin(channel: VoiceBasedChannel): boolean {
     const needed = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak];
     return channel.permissionsFor(channel.client.user)?.has(needed) ?? false;
   }
 
   /**
-   * Busca y encola. Devuelve el resultado, o null si no había nada.
+   * Busca y encola lo que quepa. Devuelve el resultado, con solo las canciones encoladas, o null si no había nada.
    * Con `radio`, al acabarse la cola sigue con canciones parecidas.
    */
   async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, radio = false): Promise<SearchResult | null> {
@@ -107,13 +115,13 @@ export class Music {
       }
       // Lo que pide la gente va antes que lo que recomienda la radio.
       const firstFromRadio = tracks.findIndex(isFromRadio);
-      const added = result.loadType === 'playlist' ? result.tracks : result.tracks[0]!;
+      const added = result.tracks.slice(0, result.loadType === 'playlist' ? this.room(player.guildId) : 1);
       await player.queue.add(added, firstFromRadio < 0 ? undefined : firstFromRadio);
       // paused: false, porque la pausa sobrevive a una canción que falla.
       if (!player.queue.current) await player.play({ paused: false });
       // La canción que viene después puede ser nueva.
       else this.refreshCard(player);
-      return result;
+      return { ...result, tracks: added };
     } catch (error) {
       if (idle()) await player.destroy().catch(console.error);
       throw error;

@@ -1,5 +1,6 @@
 import { ChannelType, DiscordjsErrorCodes, type Message } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Cooldown } from '../src/commands/cooldown.js';
 import { parseFilter } from '../src/commands/comp.js';
 import { handleMessage, parseCommand } from '../src/commands/index.js';
 import { loadConfig } from '../src/config.js';
@@ -26,6 +27,7 @@ let waiting: { info: { title: string; duration: number } }[];
 /** Canal de voz en el que ya está el bot; null si no hay música. */
 let playingIn: string | null;
 let lavalinkReady: boolean;
+let room: number;
 
 beforeEach(() => {
   store = new Store(':memory:');
@@ -39,10 +41,11 @@ beforeEach(() => {
   waiting = [1, 2].map((n) => ({ info: { title: `Canción ${n}`, duration: 61_000 } }));
   playingIn = null;
   lavalinkReady = true;
+  room = 500;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42' } = {}) {
+async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown() } = {}) {
   const reply = vi.fn().mockResolvedValue(undefined);
   const send = vi.fn().mockResolvedValue({ id: 'm' });
   const channel = { id: '42', type: ChannelType.GuildText, isTextBased: () => true, isThread: () => false, permissionsFor: () => ({ has: () => canWrite }), send };
@@ -52,6 +55,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     enqueue,
     shuffle,
     moveCard,
+    room: () => room,
     player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, ...controls, skip, destroy } : undefined),
   } as unknown as Music;
   const message = {
@@ -65,7 +69,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     client: { user: {} },
     guild: { channels: { cache: new Map([['42', channel]]) } },
   } as unknown as Message;
-  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music });
+  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown });
   return { reply, send, text: JSON.stringify(reply.mock.calls) };
 }
 
@@ -200,8 +204,17 @@ it('usa español si el idioma no existe', () => {
 
 it('lee la configuración', () => {
   expect(() => loadConfig({})).toThrow('DISCORD_TOKEN');
-  expect(loadConfig({ DISCORD_TOKEN: 'x' }).patchCheckMinutes).toBe(15);
+  expect(loadConfig({ DISCORD_TOKEN: 'x' })).toMatchObject({ patchCheckMinutes: 15, prefix: '.' });
+  expect(loadConfig({ DISCORD_TOKEN: 'x', PREFIX: 'dev.' }).prefix).toBe('dev.');
   expect(loadConfig({ DISCORD_TOKEN: 'x', PATCH_CHECK_MINUTES: '1' }).patchCheckMinutes).toBe(5);
+});
+
+it('el bot de pruebas y el estable no responden a los mismos comandos', () => {
+  expect(parseCommand('dev.play algo', 'dev.')).toMatchObject({ command: { name: 'play' }, args: 'algo' });
+  expect(parseCommand('Dev.play algo', 'dev.')).toMatchObject({ command: { name: 'play' }, args: 'algo' });
+  expect(parseCommand('.play algo', 'dev.')).toBeNull();
+  expect(parseCommand('dev.play algo', '.')).toBeNull();
+  expect(new Store(':memory:', 'dev.').guild('1').prefix).toBe('dev.');
 });
 
 it('explica los fallos de arranque habituales', () => {
@@ -210,7 +223,29 @@ it('explica los fallos de arranque habituales', () => {
   expect(explainStartupError(invalid)).toContain('DISCORD_TOKEN');
 });
 
+it('entre dos comandos de una persona pasan dos segundos, y solo se avisa una vez', async () => {
+  vi.useFakeTimers();
+  try {
+    const cooldown = new Cooldown();
+    expect((await run('.ayuda', { cooldown })).text).toContain('.compo');
+    expect((await run('hola', { cooldown })).reply).not.toHaveBeenCalled();
+    expect((await run('.ayuda', { cooldown })).text).toContain('Espera un par de segundos');
+    expect((await run('.ayuda', { cooldown })).reply).not.toHaveBeenCalled();
+    expect(cooldown.use('otra persona')).toBe('ok');
+    vi.advanceTimersByTime(2_000);
+    expect((await run('.ayuda', { cooldown })).text).toContain('.compo');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe('música', () => {
+  it('.play no busca nada si la cola está llena', async () => {
+    room = 0;
+    expect((await run('.play x', { voice: 'v' })).text).toContain('caben 500 canciones');
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it('.play busca y encola en el canal de voz de quien escribe', async () => {
     const { text } = await run('.play mi canción', { voice: 'v' });
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', false);
@@ -248,12 +283,12 @@ describe('música', () => {
     expect((await run('.play x', { voice: 'v' })).text).toContain('No he podido cargar');
   });
 
-  it('.salta y .para solo funcionan con música y desde el mismo canal', async () => {
+  it('.salta y .stop solo funcionan con música y desde el mismo canal', async () => {
     expect((await run('.salta', { voice: 'v' })).text).toContain('No está sonando nada');
-    expect((await run('.para', { voice: 'v' })).text).toContain('No está sonando nada');
+    expect((await run('.stop', { voice: 'v' })).text).toContain('No está sonando nada');
     playingIn = 'v';
     await run('.salta', { voice: 'otro' });
-    await run('.para', { voice: 'otro' });
+    await run('.stop', { voice: 'otro' });
     expect(skip).not.toHaveBeenCalled();
     expect(destroy).not.toHaveBeenCalled();
     await run('.salta', { voice: 'v' });
@@ -311,7 +346,7 @@ describe('.canalmusica', () => {
     moveCard.mockReset();
     expect((await run('.canalmusica <#42>', { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
-    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.para']) {
+    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.stop']) {
       expect((await run(command, { voice: 'v', channelId: '7' })).text).toContain('tienes que ir a <#42>');
     }
     expect(enqueue).not.toHaveBeenCalled();

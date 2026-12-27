@@ -1,9 +1,19 @@
+# Límites comunes: ningún contenedor tiene permisos de administrador y sus registros no llenan el disco.
+x-limits: &limits
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
 services:
   bot:
     build: .
     image: teafortwo
+    <<: *limits
     init: true
-    restart: unless-stopped
+    read_only: true
     env_file: .env
     environment:
       LAVALINK_HOST: lavalink
@@ -15,7 +25,7 @@ services:
   # Servidor de música.
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4.3.0-alpine
-    restart: unless-stopped
+    <<: *limits
     environment:
       _JAVA_OPTIONS: -Xmx512M
       LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-teafortwo}
@@ -30,7 +40,7 @@ services:
   # Lo usa Lavalink para YouTube.
   yt-cipher:
     image: ghcr.io/kikkia/yt-cipher:master
-    restart: unless-stopped
+    <<: *limits
     environment:
       API_TOKEN: ${LAVALINK_PASSWORD:-teafortwo}
       OVERRIDE_PLAYER_VARIANT: IAS

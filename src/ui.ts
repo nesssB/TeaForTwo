@@ -45,8 +45,13 @@ function shorten(text: string, max: number): string {
   return `${text.slice(0, cut > 0 ? cut : max)}\n…`;
 }
 
+/** Para repetir texto ajeno. Sin esto, "[Regalo](https://...)" saldría como un enlace puesto por el bot. */
+export function plainText(text: string): string {
+  return escapeMarkdown(text).replace(/[[<]/g, '\\$&');
+}
+
 export function shortTitle(title: string): string {
-  return escapeMarkdown(title.length > 100 ? `${title.slice(0, 99)}…` : title);
+  return plainText(title.length > 100 ? `${title.slice(0, 99)}…` : title);
 }
 
 export function formatDuration(ms: number): string {
@@ -56,7 +61,7 @@ export function formatDuration(ms: number): string {
   return parts.map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0'))).join(':');
 }
 
-export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle' };
+export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle', stop: 'music:stop' };
 
 export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boolean; canShuffle: boolean }): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -64,7 +69,7 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
       .setCustomId(MUSIC_BUTTONS.toggle)
       .setEmoji(paused ? '▶️' : '⏸️')
       .setLabel(t(paused ? 'music.resume' : 'music.pause'))
-      .setStyle(paused ? ButtonStyle.Primary : ButtonStyle.Secondary),
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(MUSIC_BUTTONS.skip).setEmoji('⏭️').setLabel(t('music.skip')).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(MUSIC_BUTTONS.shuffle)
@@ -72,6 +77,7 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
       .setLabel(t('music.shuffle'))
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(!canShuffle),
+    new ButtonBuilder().setCustomId(MUSIC_BUTTONS.stop).setEmoji('⏹️').setLabel(t('music.stop')).setStyle(ButtonStyle.Primary),
   );
 }
 

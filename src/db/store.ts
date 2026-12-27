@@ -6,6 +6,7 @@ import type { CompList } from '../tft/comps.js';
 export interface GuildSettings {
   guildId: string;
   locale: string;
+  /** De momento es el mismo en todos los servidores: el de la configuración. */
   prefix: string;
   patchChannelId: string | null;
   /** Último parche anunciado, o el vigente al configurar el canal. */
@@ -22,14 +23,13 @@ export interface GuildSettings {
 export class Store {
   private readonly db: DatabaseSync;
 
-  constructor(path: string) {
+  constructor(path: string, private readonly prefix = '.') {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS guilds (
         guild_id TEXT PRIMARY KEY,
         locale TEXT NOT NULL DEFAULT 'es',
-        prefix TEXT NOT NULL DEFAULT '.',
         patch_channel_id TEXT,
         last_patch TEXT,
         patch_message_id TEXT,
@@ -62,7 +62,7 @@ export class Store {
     return {
       guildId,
       locale: String(row.locale),
-      prefix: String(row.prefix),
+      prefix: this.prefix,
       patchChannelId: row.patch_channel_id as string | null,
       lastPatch: row.last_patch as string | null,
       patchMessageId: row.patch_message_id as string | null,

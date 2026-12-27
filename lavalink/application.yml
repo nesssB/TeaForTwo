@@ -35,3 +35,6 @@ logging:
   level:
     root: INFO
     lavalink: INFO
+  # No apunta lo que busca cada uno.
+  request:
+    enabled: false

@@ -1,15 +1,29 @@
 # TeaForTwo
 
-Bot de Discord para Teamfight Tactics y música. Los comandos empiezan por punto.
+Bot de Discord para Teamfight Tactics y música. Los comandos empiezan por punto; los del bot de pruebas, por `dev.`.
+
+## Dos bots: estable y pruebas
+
+| | Estable | Pruebas |
+| --- | --- | --- |
+| Aplicación de Discord | TeaForTwo | TeaForTwo Dev |
+| Se arranca con | Docker | `npm run dev` |
+| Token y ajustes | `.env` | `.env.dev` |
+| Comandos | `.play` | `dev.play` |
+| Base de datos | volumen `data` de Docker | `data/teafortwo.db` |
+| Código | el de la última vez que se construyó | el de la carpeta, al momento |
+
+Pueden estar a la vez en el mismo servidor y comparten Lavalink, el servidor de música. Cada uno tiene su configuración, así que los canales se eligen por separado: `.canalmusica` y `dev.canalmusica`.
 
 ## Preparación
 
-1. Copia `.env.example` como `.env` y pon tu token en `DISCORD_TOKEN`.
-2. En Discord Developers > TeaForTwo > Bot, activa **Message Content Intent**.
+Necesitas Docker Desktop abierto y, para las pruebas, Node 22.13 o posterior. Con cada aplicación, en [Discord Developers](https://discord.com/developers/applications):
 
-## Probarlo en local
+1. En Bot, activa **Message Content Intent**.
+2. Copia `.env.example` como `.env` (estable) o `.env.dev` (pruebas) y pon su token en `DISCORD_TOKEN`. En `.env.dev`, quita también la `#` de `PREFIX=dev.`
+3. Invita al bot con este enlace, cambiando `ID` por su Application ID: `https://discord.com/oauth2/authorize?client_id=ID&scope=bot&permissions=309240876032`
 
-Necesitas Node 22.13 o posterior y, para la música, Docker Desktop abierto.
+## Pruebas
 
 ```sh
 npm ci
@@ -17,17 +31,27 @@ docker compose up -d lavalink
 npm run dev
 ```
 
-`docker compose up -d lavalink` arranca solo el servidor de música, que se queda en segundo plano; para pararlo, `docker compose stop lavalink yt-cipher`. Sin él funciona todo menos la música.
+`docker compose up -d lavalink` arranca solo el servidor de música; no hace falta si el estable ya está en marcha. Sin él funciona todo menos la música.
 
 El bot se reinicia solo al guardar cambios en el código. Para pararlo, pulsa Ctrl+C.
 
-## Producción con Docker
+## Estable con Docker
 
-- Arrancar o actualizar: `docker compose up --build -d`
+- Arrancar o actualizar con el código de la carpeta: `docker compose up --build -d`
 - Ver el registro: `docker compose logs -f bot` (o `lavalink`, para la música)
-- Parar: `docker compose down`
+- Parar solo el bot: `docker compose stop bot`; volver a arrancarlo: `docker compose start bot`
+- Parar todo, también la música de pruebas: `docker compose down`. La configuración se conserva; no añadas `-v`, que la borra.
 
-No tengas los dos modos en marcha a la vez con el mismo token: el bot respondería dos veces.
+El estable sigue con su versión aunque cambies el código o de rama, hasta que lo actualices. Para pasarle lo que ya has probado en `mvp`, con el commit hecho:
+
+```sh
+git switch main
+git merge mvp
+docker compose up --build -d
+git switch mvp
+```
+
+Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 
 ## Comandos
 
@@ -37,20 +61,20 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | `.compo [S\|A] [estilo] [campeón o rasgo] [item:objeto]` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego. Ejemplos: `.compo S`, `.compo annie`, `.compo reroll6`, `.compo pentakill`, `.compo item:filo infinito`, `.compo S fast8 kayle` |
 | `.compo-double [S\|A] [estilo] [campeón o rasgo] [item:objeto]` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten. El tier y el estilo valen para las dos; el campeón, rasgo u objeto, para una al menos |
 | `.play <nombre o enlace>` | Pone una canción o una lista en tu canal de voz. También `.p` |
-| `.radio <nombre o enlace>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `.para` o se vacíe el canal de voz |
+| `.radio <nombre o enlace>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `.stop` o se vacíe el canal de voz |
 | `.salta` | Pasa a la siguiente canción. También `.skip` |
 | `.pausa` y `.sigue` | Pausan la música y la reanudan. También `.pause` y `.resume` |
 | `.cola` | Muestra la canción que suena y las diez siguientes. También `.queue` |
 | `.volumen [0-100]` | Cambia el volumen, que se recuerda para la próxima vez; sin número, dice cuál es. También `.volume` |
 | `.mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual. También `.shuffle` |
-| `.para` | Quita la música y sale del canal de voz. También `.stop` |
+| `.stop` | Quita la música y sale del canal de voz. También `.para` |
 | `.parche` | Muestra el último parche de TFT |
 | `.canalparches #canal` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
 | `.canalparches no` | Deja de avisar |
 | `.canalmusica #canal` | La música solo funciona en ese canal de texto (requiere Gestionar servidor) |
 | `.canalmusica no` | La música funciona en todos los canales, como al principio |
 
-El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` en `.env`.
+El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` en `.env` o `.env.dev`.
 
 Las actualizaciones intermedias, como la 19.2b, salen de la sección "Mid-Patch Updates" que Riot añade a la página del parche. Riot suele publicarlas antes en inglés: si aún no están en español, se anuncian en inglés.
 
@@ -70,7 +94,7 @@ El código lo genera el bot en `src/tft/planner.ts` con el número de cada campe
 
 La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, un servicio que necesita para YouTube. En el canal de voz, el bot necesita Ver canal, Conectar y Hablar. Sale solo a los dos minutos de quedarse sin canciones o sin gente.
 
-La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar y mezclar. Solo puede usarlos quien esté en el mismo canal de voz.
+La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar y parar, que hace lo mismo que `.stop`. Solo puede usarlos quien esté en el mismo canal de voz.
 
 La radio usa los mixes de YouTube y no repite las últimas 200 canciones. Lo que se pide con `.play` suena antes que sus recomendaciones.
 
@@ -83,9 +107,21 @@ YouTube no ofrece una forma oficial de hacer esto y a veces cambia algo que lo r
 
 La versión del plugin es de desarrollo porque con la última publicada (1.18.2) YouTube no suena.
 
+## Seguridad
+
+- **Bot privado.** En Discord Developers, con cada aplicación: en Installation pon Install Link en None y guarda; después, en Bot, desactiva Public Bot. Así solo tú puedes añadirlo a un servidor.
+- **Permisos.** Bastan los del enlace de invitación. El bot no necesita ser administrador.
+- **Token.** Solo está en `.env` y `.env.dev`, que no van ni a Git ni a la imagen de Docker. Si se filtra, pulsa Reset Token en Bot y pon el nuevo.
+- **Red.** Lavalink solo es accesible desde este PC. Usa bibliotecas con fallos conocidos, así que no cambies `127.0.0.1` en `compose.yaml` ni abras su puerto en el router. `.play` no admite archivos del PC ni direcciones de la red de casa; no actives las fuentes `http` y `local`.
+- **Límites.** Cada persona espera dos segundos entre comandos y puede haber hasta 500 canciones pedidas en la cola; de una lista más larga entran las que quepan.
+- **Contenedores.** Van sin permisos de administrador y sus registros ocupan 30 MB cada uno como mucho.
+- **Actualizaciones.** De vez en cuando, `npm audit` y `docker compose build --pull bot` seguido de `docker compose up -d`.
+
 ## Datos
 
 La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
+
+Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones. No guarda nada de las personas ni lo que escriben.
 
 ## Desarrollo
 
