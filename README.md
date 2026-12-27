@@ -31,6 +31,19 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | Comando | Qué hace |
 | --- | --- |
 | `.ayuda` | Muestra la lista de comandos |
+| `.parche` | Muestra el último parche de TFT |
+| `.canalparches #canal` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
+| `.canalparches no` | Deja de avisar |
+
+El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` en `.env`.
+
+Las actualizaciones intermedias, como la 19.2b, salen de la sección "Mid-Patch Updates" que Riot añade a la página del parche. Riot suele publicarlas antes en inglés: si aún no están en español, se anuncian en inglés.
+
+En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes, Insertar enlaces, Leer el historial de mensajes, Crear hilos públicos y Enviar mensajes en hilos.
+
+## Datos
+
+La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar el canal en cada una.
 
 ## Desarrollo
 

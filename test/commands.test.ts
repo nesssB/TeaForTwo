@@ -1,13 +1,40 @@
-import { DiscordjsErrorCodes, type Message } from 'discord.js';
-import { describe, expect, it, vi } from 'vitest';
+import { ChannelType, DiscordjsErrorCodes, type Message } from 'discord.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleMessage, parseCommand } from '../src/commands/index.js';
 import { loadConfig } from '../src/config.js';
+import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
 import { explainStartupError } from '../src/startupError.js';
+import type { Patch } from '../src/tft/patch.js';
 
-function fakeMessage(content: string, { bot = false, guild = true } = {}) {
+const patch: Patch = { version: '19.2', url: 'https://example.com/19-2', description: 'Notas', image: null, updates: [] };
+let store: Store;
+const fetchPatch = vi.fn();
+const checkPatches = vi.fn();
+
+beforeEach(() => {
+  store = new Store(':memory:');
+  fetchPatch.mockReset().mockResolvedValue(patch);
+  checkPatches.mockReset().mockResolvedValue(undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true } = {}) {
   const reply = vi.fn().mockResolvedValue(undefined);
-  return { reply, message: { content, author: { bot }, inGuild: () => guild, reply } as unknown as Message };
+  const send = vi.fn().mockResolvedValue({ id: 'm' });
+  const channel = { id: '42', type: ChannelType.GuildText, permissionsFor: () => ({ has: () => canWrite }), send };
+  const message = {
+    content,
+    reply,
+    author: { bot },
+    guildId: 'g',
+    inGuild: () => guild,
+    member: { permissions: { has: () => admin } },
+    client: { user: {} },
+    guild: { channels: { cache: new Map([['42', channel]]) } },
+  } as unknown as Message;
+  await handleMessage(message, { store, fetchPatch, checkPatches });
+  return { reply, send, text: JSON.stringify(reply.mock.calls) };
 }
 
 describe('parseCommand', () => {
@@ -21,19 +48,40 @@ describe('parseCommand', () => {
   });
 });
 
-describe('handleMessage', () => {
-  it('responde a .ayuda con la lista de comandos', async () => {
-    const { message, reply } = fakeMessage('.ayuda');
-    await handleMessage(message);
-    expect(JSON.stringify(reply.mock.calls[0])).toContain('`.ayuda` Muestra esta ayuda');
+describe('comandos', () => {
+  it('.ayuda lista los comandos con su uso', async () => {
+    const { text } = await run('.ayuda');
+    expect(text).toContain('`.ayuda` Muestra esta ayuda');
+    expect(text).toContain('`.canalparches <#canal|no>`');
   });
 
   it('no responde a otros bots ni a mensajes privados', async () => {
-    for (const options of [{ bot: true }, { guild: false }]) {
-      const { message, reply } = fakeMessage('.ayuda', options);
-      await handleMessage(message);
-      expect(reply).not.toHaveBeenCalled();
-    }
+    expect((await run('.ayuda', { bot: true })).reply).not.toHaveBeenCalled();
+    expect((await run('.ayuda', { guild: false })).reply).not.toHaveBeenCalled();
+  });
+
+  it('.parche enseña el parche, o avisa si la web falla', async () => {
+    expect((await run('.parche')).text).toContain('Parche 19.2 de TFT');
+    fetchPatch.mockRejectedValue(new Error('caída'));
+    expect((await run('.parche')).text).toContain('No he podido leer la web de Riot');
+  });
+
+  it('.canalparches guarda el canal, enseña el parche actual y se puede quitar', async () => {
+    const { send, text } = await run('.canalparches <#42>');
+    expect(text).toContain('avisaré en <#42>');
+    expect(send).toHaveBeenCalledOnce();
+    expect(store.guild('g')).toMatchObject({ patchChannelId: '42', lastPatch: '19.2', patchMessageId: 'm' });
+    expect(checkPatches).toHaveBeenCalledOnce();
+    await run('.canalparches no');
+    expect(store.guild('g').patchChannelId).toBeNull();
+  });
+
+  it('.canalparches rechaza a quien no administra, los canales sin permiso y el uso incorrecto', async () => {
+    expect((await run('.canalparches <#42>', { admin: false })).text).toContain('Gestionar servidor');
+    expect((await run('.canalparches <#42>', { canWrite: false })).text).toContain('No puedo escribir');
+    expect((await run('.canalparches <#99>')).text).toContain('No puedo escribir');
+    expect((await run('.canalparches')).text).toContain('Se usa así');
+    expect(store.guild('g').patchChannelId).toBeNull();
   });
 });
 
@@ -41,8 +89,10 @@ it('usa español si el idioma no existe', () => {
   expect(translator('xx')('help.ayuda')).toBe('Muestra esta ayuda');
 });
 
-it('avisa si falta el token', () => {
+it('lee la configuración', () => {
   expect(() => loadConfig({})).toThrow('DISCORD_TOKEN');
+  expect(loadConfig({ DISCORD_TOKEN: 'x' }).patchCheckMinutes).toBe(15);
+  expect(loadConfig({ DISCORD_TOKEN: 'x', PATCH_CHECK_MINUTES: '1' }).patchCheckMinutes).toBe(5);
 });
 
 it('explica los fallos de arranque habituales', () => {

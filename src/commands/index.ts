@@ -1,12 +1,15 @@
-import type { Message } from 'discord.js';
-import { translator } from '../i18n/index.js';
+import { type Message, PermissionFlagsBits } from 'discord.js';
+import { type Translate, translator } from '../i18n/index.js';
 import { helpCommand } from './help.js';
-import type { Command } from './types.js';
+import { patchCommands } from './patch.js';
+import { type Command, type Services, UsageError, UserError } from './types.js';
 
-const PREFIX = '.';
-const LOCALE = 'es';
+export const commands: Command[] = [helpCommand, ...patchCommands];
 
-export const commands: Command[] = [helpCommand];
+/** Cómo se escribe un comando, por ejemplo ".canalparches <#canal|no>". */
+export function usageOf(command: Command, prefix: string, t: Translate): string {
+  return `${prefix}${command.name}${command.usage ? ` ${t(command.usage)}` : ''}`;
+}
 
 /** Separa ".play algo" en comando y argumentos. "...", ".5" o un comando desconocido devuelven null. */
 export function parseCommand(content: string, prefix: string): { command: Command; args: string } | null {
@@ -17,15 +20,23 @@ export function parseCommand(content: string, prefix: string): { command: Comman
   return command ? { command, args: (match?.[2] ?? '').trim() } : null;
 }
 
-export async function handleMessage(message: Message): Promise<void> {
+export async function handleMessage(message: Message, services: Services): Promise<void> {
   if (message.author.bot || !message.inGuild()) return;
-  const parsed = parseCommand(message.content, PREFIX);
+  const settings = services.store.guild(message.guildId);
+  const parsed = parseCommand(message.content, settings.prefix);
   if (!parsed) return;
-  const t = translator(LOCALE);
+  const { command, args } = parsed;
+  const t = translator(settings.locale);
   try {
-    await parsed.command.run({ message, args: parsed.args, prefix: PREFIX, t });
+    if (command.admin && !message.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
+      throw new UserError('error.admin');
+    }
+    await command.run({ ...services, message, args, settings, t });
   } catch (error) {
-    console.error(`Error en ${parsed.command.name}:`, error);
-    await message.reply(t('error.unexpected')).catch((failure) => console.error('No se pudo responder:', failure));
+    let reply = t('error.unexpected');
+    if (error instanceof UserError) reply = t(error.key);
+    else if (error instanceof UsageError) reply = t('error.usage', { usage: usageOf(command, settings.prefix, t) });
+    else console.error(`Error en ${command.name}:`, error);
+    await message.reply(reply).catch((failure) => console.error('No se pudo responder:', failure));
   }
 }

@@ -1,7 +1,27 @@
 {
   "help.title": "TeaForTwo: comandos",
   "help.general": "General",
+  "help.admin": "Administración (requiere Gestionar servidor)",
   "help.legal": "TeaForTwo no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie implicado oficialmente en la producción o gestión de sus productos.",
   "help.ayuda": "Muestra esta ayuda",
-  "error.unexpected": "Algo ha fallado. Prueba otra vez; si se repite, mira el registro del bot."
+  "help.parche": "Muestra el último parche de TFT",
+  "help.canalparches": "Elige el canal donde aviso de los parches, o \"no\" para dejar de avisar",
+  "usage.canalparches": "<#canal|no>",
+  "error.usage": "Se usa así: `{usage}`",
+  "error.admin": "Ese comando necesita el permiso Gestionar servidor.",
+  "error.unexpected": "Algo ha fallado. Prueba otra vez; si se repite, mira el registro del bot.",
+  "patch.title": "Parche {version} de TFT",
+  "patch.again": "Este parche tiene actualizaciones intermedias. Están en el hilo:",
+  "patch.new": "¡Hay parche nuevo de TFT!",
+  "patch.read": "Leer las notas del parche",
+  "patch.failed": "No he podido leer la web de Riot ahora mismo. Prueba en un rato.",
+  "patch.welcome": "Avisaré aquí de los parches nuevos de TFT, y de sus actualizaciones intermedias en un hilo. Este es el actual:",
+  "patch.channelSet": "Hecho: avisaré en {channel} cuando salga un parche nuevo.",
+  "patch.channelOff": "Hecho: ya no avisaré de los parches.",
+  "patch.channelBad": "No puedo escribir en ese canal. Tiene que ser de texto y necesito estos permisos: Ver canal, Enviar mensajes, Insertar enlaces, Leer el historial de mensajes, Crear hilos públicos y Enviar mensajes en hilos.",
+  "update.thread": "Actualizaciones del parche {version}",
+  "update.title": "Actualización del {date}",
+  "update.titleUndated": "Actualización intermedia",
+  "update.english": "Riot todavía no la ha publicado en español, así que va en inglés.",
+  "update.read": "Leerla en la web de Riot"
 }
