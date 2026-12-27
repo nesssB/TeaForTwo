@@ -1,4 +1,5 @@
-import { EmbedBuilder, escapeMarkdown } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
+import type { TrackInfo } from 'lavalink-client';
 import type { Translate } from './i18n/index.js';
 import type { PickedComp } from './tft/comps.js';
 import type { Patch } from './tft/patch.js';
@@ -41,6 +42,49 @@ function shorten(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.lastIndexOf('\n', max);
   return `${text.slice(0, cut > 0 ? cut : max)}\n…`;
+}
+
+export function shortTitle(title: string): string {
+  return escapeMarkdown(title.length > 100 ? `${title.slice(0, 99)}…` : title);
+}
+
+export function formatDuration(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  if (parts[0] === 0) parts.shift();
+  return parts.map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0'))).join(':');
+}
+
+export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle' };
+
+export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boolean; canShuffle: boolean }): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(MUSIC_BUTTONS.toggle)
+      .setEmoji(paused ? '▶️' : '⏸️')
+      .setLabel(t(paused ? 'music.resume' : 'music.pause'))
+      .setStyle(paused ? ButtonStyle.Primary : ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(MUSIC_BUTTONS.skip).setEmoji('⏭️').setLabel(t('music.skip')).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId(MUSIC_BUTTONS.shuffle)
+      .setEmoji('🔀')
+      .setLabel(t('music.shuffle'))
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(!canShuffle),
+  );
+}
+
+export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = false }: { next?: string; paused?: boolean } = {}): EmbedBuilder {
+  const length = track.isStream ? t('music.live') : formatDuration(track.duration);
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.primary)
+    .setAuthor({ name: t(paused ? 'music.paused' : 'music.nowPlaying') })
+    .setTitle(shortTitle(track.title))
+    .addFields({ name: t('music.next'), value: next ? shortTitle(next) : t('music.nextNone') })
+    .setFooter({ text: `${track.author} · ${length}`.slice(0, 2048) });
+  if (track.uri?.startsWith('https://')) embed.setURL(track.uri);
+  if (track.artworkUrl?.startsWith('https://')) embed.setThumbnail(track.artworkUrl);
+  return embed;
 }
 
 export function compEmbed(t: Translate, comp: PickedComp): EmbedBuilder {

@@ -9,19 +9,22 @@ Bot de Discord para Teamfight Tactics y música. Los comandos empiezan por punto
 
 ## Probarlo en local
 
-Necesitas Node 22.13 o posterior.
+Necesitas Node 22.13 o posterior y, para la música, Docker Desktop abierto.
 
 ```sh
 npm ci
+docker compose up -d lavalink
 npm run dev
 ```
+
+`docker compose up -d lavalink` arranca solo el servidor de música, que se queda en segundo plano; para pararlo, `docker compose stop lavalink yt-cipher`. Sin él funciona todo menos la música.
 
 El bot se reinicia solo al guardar cambios en el código. Para pararlo, pulsa Ctrl+C.
 
 ## Producción con Docker
 
 - Arrancar o actualizar: `docker compose up --build -d`
-- Ver el registro: `docker compose logs -f bot`
+- Ver el registro: `docker compose logs -f bot` (o `lavalink`, para la música)
 - Parar: `docker compose down`
 
 No tengas los dos modos en marcha a la vez con el mismo token: el bot respondería dos veces.
@@ -33,6 +36,10 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | `.ayuda` | Muestra la lista de comandos |
 | `.compo [S\|A] [estilo] [campeón o rasgo]` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego. Ejemplos: `.compo S`, `.compo annie`, `.compo reroll6`, `.compo pentakill`, `.compo S fast8 kayle` |
 | `.compo-double [S\|A] [estilo] [campeón o rasgo]` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten. El tier y el estilo valen para las dos; el campeón o rasgo, para una al menos |
+| `.play <nombre o enlace>` | Pone una canción o una lista en tu canal de voz. También `.p` |
+| `.salta` | Pasa a la siguiente canción. También `.skip` |
+| `.mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual. También `.shuffle` |
+| `.para` | Quita la música y sale del canal de voz. También `.stop` |
 | `.parche` | Muestra el último parche de TFT |
 | `.canalparches #canal` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
 | `.canalparches no` | Deja de avisar |
@@ -50,6 +57,19 @@ Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El b
 Los estilos son los de TFTactics. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 
 El código lo genera el bot en `src/tft/planner.ts` con el número de cada campeón. Esos números cambian con cada set: al salir uno nuevo hay que actualizar `SET` y `UNITS`. Mientras tanto, `.compo` funciona sin código.
+
+## Música
+
+La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, un servicio que necesita para YouTube. En el canal de voz, el bot necesita Ver canal, Conectar y Hablar. Sale solo a los dos minutos de quedarse sin canciones o sin gente.
+
+La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar y mezclar. Solo puede usarlos quien esté en el mismo canal de voz.
+
+YouTube no ofrece una forma oficial de hacer esto y a veces cambia algo que lo rompe. Si deja de sonar:
+
+1. Actualiza `yt-cipher`: `docker compose pull yt-cipher` y `docker compose up -d lavalink yt-cipher`.
+2. Si sigue igual, cambia la versión del plugin en `lavalink/application.yml` por una más nueva de [youtube-source](https://github.com/lavalink-devs/youtube-source) y ejecuta `docker compose restart lavalink`.
+
+La versión del plugin es de desarrollo porque con la última publicada (1.18.2) YouTube no suena.
 
 ## Datos
 

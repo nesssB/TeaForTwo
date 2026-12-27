@@ -5,6 +5,7 @@ import { handleMessage, parseCommand } from '../src/commands/index.js';
 import { loadConfig } from '../src/config.js';
 import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
+import type { Music } from '../src/music/music.js';
 import { explainStartupError } from '../src/startupError.js';
 import { CompSource } from '../src/tft/comps.js';
 import type { Patch } from '../src/tft/patch.js';
@@ -14,29 +15,49 @@ let store: Store;
 const fetchPatch = vi.fn();
 const checkPatches = vi.fn();
 const fetchComps = vi.fn();
+const enqueue = vi.fn();
+const skip = vi.fn();
+const destroy = vi.fn();
+const shuffle = vi.fn();
+/** Canal de voz en el que ya está el bot; null si no hay música. */
+let playingIn: string | null;
+let lavalinkReady: boolean;
 
 beforeEach(() => {
   store = new Store(':memory:');
   fetchPatch.mockReset().mockResolvedValue(patch);
   checkPatches.mockReset().mockResolvedValue(undefined);
+  enqueue.mockReset().mockResolvedValue({ loadType: 'search', tracks: [{ info: { title: 'Canción' } }] });
+  skip.mockReset();
+  destroy.mockReset();
+  playingIn = null;
+  lavalinkReady = true;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true } = {}) {
+async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true } = {}) {
   const reply = vi.fn().mockResolvedValue(undefined);
   const send = vi.fn().mockResolvedValue({ id: 'm' });
   const channel = { id: '42', type: ChannelType.GuildText, permissionsFor: () => ({ has: () => canWrite }), send };
+  const voiceChannel = voice ? { id: voice, client: { user: {} }, permissionsFor: () => ({ has: () => canSpeak }) } : null;
+  const music = {
+    ready: lavalinkReady,
+    enqueue,
+    shuffle,
+    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: {}, tracks: [{}, {}] }, skip, destroy } : undefined),
+  } as unknown as Music;
   const message = {
     content,
     reply,
-    author: { bot },
+    author: { bot, id: 'u' },
     guildId: 'g',
+    channelId: '42',
     inGuild: () => guild,
-    member: { permissions: { has: () => admin } },
+    member: { permissions: { has: () => admin }, voice: { channel: voiceChannel } },
     client: { user: {} },
     guild: { channels: { cache: new Map([['42', channel]]) } },
   } as unknown as Message;
-  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps) });
+  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music });
   return { reply, send, text: JSON.stringify(reply.mock.calls) };
 }
 
@@ -169,4 +190,65 @@ it('explica los fallos de arranque habituales', () => {
   expect(explainStartupError(new Error('Used disallowed intents'))).toContain('Message Content Intent');
   const invalid = Object.assign(new Error('An invalid token was provided.'), { code: DiscordjsErrorCodes.TokenInvalid });
   expect(explainStartupError(invalid)).toContain('DISCORD_TOKEN');
+});
+
+describe('música', () => {
+  it('.play busca y encola en el canal de voz de quien escribe', async () => {
+    const { text } = await run('.play mi canción', { voice: 'v' });
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u');
+    expect(text).toContain('Añadida: **Canción**');
+  });
+
+  it('.play acepta un enlace entre < > y dice cuántas canciones trae una lista', async () => {
+    enqueue.mockResolvedValue({ loadType: 'playlist', playlist: { name: 'Lista' }, tracks: [{}, {}, {}] });
+    const { text } = await run('.p <https://youtu.be/abc>', { voice: 'v' });
+    expect(enqueue.mock.calls[0]![2]).toBe('https://youtu.be/abc');
+    expect(text).toContain('Añadidas 3 canciones de **Lista**');
+  });
+
+  it('.play explica por qué no puede sonar', async () => {
+    expect((await run('.play x')).text).toContain('Entra primero');
+    expect((await run('.play x', { voice: 'v', canSpeak: false })).text).toContain('Conectar y Hablar');
+    playingIn = 'otro';
+    expect((await run('.play x', { voice: 'v' })).text).toContain('mi mismo canal');
+    playingIn = null;
+    lavalinkReady = false;
+    expect((await run('.play x', { voice: 'v' })).text).toContain('servidor de música');
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('.play avisa si no encuentra nada o si falla la carga', async () => {
+    enqueue.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('bloqueado'));
+    expect((await run('.play x', { voice: 'v' })).text).toContain('No he encontrado nada');
+    expect((await run('.play x', { voice: 'v' })).text).toContain('No he podido cargar');
+  });
+
+  it('.salta y .para solo funcionan con música y desde el mismo canal', async () => {
+    expect((await run('.salta', { voice: 'v' })).text).toContain('No está sonando nada');
+    expect((await run('.para', { voice: 'v' })).text).toContain('No está sonando nada');
+    playingIn = 'v';
+    await run('.salta', { voice: 'otro' });
+    await run('.para', { voice: 'otro' });
+    expect(skip).not.toHaveBeenCalled();
+    expect(destroy).not.toHaveBeenCalled();
+    await run('.salta', { voice: 'v' });
+    await run('.para', { voice: 'v' });
+    expect(skip).toHaveBeenCalledWith(0, false);
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+});
+
+it('.mezcla baraja solo desde el mismo canal de voz', async () => {
+  playingIn = 'v';
+  shuffle.mockReset().mockResolvedValue(2);
+  expect((await run('.mezcla', { voice: 'otro' })).text).toContain('mi mismo canal');
+  expect(shuffle).not.toHaveBeenCalled();
+  expect((await run('.shuffle', { voice: 'v' })).text).toContain('He mezclado las 2 canciones');
+});
+
+it('.ayuda cabe en los límites de Discord', async () => {
+  const { reply } = await run('.ayuda');
+  const fields = reply.mock.calls[0]![0].embeds[0].data.fields as { value: string }[];
+  expect(fields).toHaveLength(3);
+  for (const { value } of fields) expect(value.length).toBeLessThanOrEqual(1024);
 });
