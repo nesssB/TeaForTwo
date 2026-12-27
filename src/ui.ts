@@ -1,7 +1,9 @@
 import { EmbedBuilder, escapeMarkdown } from 'discord.js';
 import type { Translate } from './i18n/index.js';
+import type { PickedComp } from './tft/comps.js';
 import type { Patch } from './tft/patch.js';
 import type { PatchUpdate } from './tft/patchUpdates.js';
+import { COMPS_URL } from './tft/tftactics.js';
 
 /** Colores de la estética Arcano. */
 export const COLORS = { primary: 0x8e5be8, accent: 0xe3b94f };
@@ -39,4 +41,17 @@ function shorten(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.lastIndexOf('\n', max);
   return `${text.slice(0, cut > 0 ? cut : max)}\n…`;
+}
+
+export function compEmbed(t: Translate, comp: PickedComp): EmbedBuilder {
+  const code = comp.code ? `\`\`\`\n${comp.code}\n\`\`\`${t('comp.how')}` : t('comp.noCode');
+  const source = `${t('comp.source', { patch: comp.patch })} [TFTactics](${COMPS_URL})`;
+  return new EmbedBuilder()
+    .setColor(comp.tier === 'S' ? COLORS.accent : COLORS.primary)
+    .setTitle(t('comp.title', { name: escapeMarkdown(comp.name).slice(0, 200), tier: comp.tier }))
+    .setDescription(comp.style ? `**${escapeMarkdown(comp.style)}**\n${source}` : source)
+    .addFields(
+      { name: t('comp.champions'), value: escapeMarkdown(comp.champions.join(', ')).slice(0, 1024) },
+      { name: t('comp.code'), value: code },
+    );
 }

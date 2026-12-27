@@ -31,6 +31,7 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | Comando | Qué hace |
 | --- | --- |
 | `.ayuda` | Muestra la lista de comandos |
+| `.compo [S\|A]` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
 | `.parche` | Muestra el último parche de TFT |
 | `.canalparches #canal` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
 | `.canalparches no` | Deja de avisar |
@@ -40,6 +41,12 @@ El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` 
 Las actualizaciones intermedias, como la 19.2b, salen de la sección "Mid-Patch Updates" que Riot añade a la página del parche. Riot suele publicarlas antes en inglés: si aún no están en español, se anuncian en inglés.
 
 En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes, Insertar enlaces, Leer el historial de mensajes, Crear hilos públicos y Enviar mensajes en hilos.
+
+## Composiciones
+
+Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `.compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. No incluye las que dependen de un aumento concreto.
+
+El código lo genera el bot en `src/tft/planner.ts` con el número de cada campeón. Esos números cambian con cada set: al salir uno nuevo hay que actualizar `SET` y `UNITS`. Mientras tanto, `.compo` funciona sin código.
 
 ## Datos
 

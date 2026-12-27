@@ -51,7 +51,7 @@ export function readMeta(html: string, property: string): string | null {
   return null;
 }
 
-async function getPage(url: string): Promise<string> {
+export async function getPage(url: string): Promise<string> {
   const response = await fetch(url, {
     headers: { 'user-agent': 'TeaForTwo Discord bot' },
     signal: AbortSignal.timeout(20_000),

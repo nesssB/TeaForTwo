@@ -5,12 +5,14 @@ import { loadConfig } from '../src/config.js';
 import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
 import { explainStartupError } from '../src/startupError.js';
+import { CompSource } from '../src/tft/comps.js';
 import type { Patch } from '../src/tft/patch.js';
 
 const patch: Patch = { version: '19.2', url: 'https://example.com/19-2', description: 'Notas', image: null, updates: [] };
 let store: Store;
 const fetchPatch = vi.fn();
 const checkPatches = vi.fn();
+const fetchComps = vi.fn();
 
 beforeEach(() => {
   store = new Store(':memory:');
@@ -33,7 +35,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     client: { user: {} },
     guild: { channels: { cache: new Map([['42', channel]]) } },
   } as unknown as Message;
-  await handleMessage(message, { store, fetchPatch, checkPatches });
+  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps) });
   return { reply, send, text: JSON.stringify(reply.mock.calls) };
 }
 
@@ -66,6 +68,26 @@ describe('comandos', () => {
     expect((await run('.parche')).text).toContain('No he podido leer la web de Riot');
   });
 
+  it('.compo da una composición del tier pedido con su código', async () => {
+    fetchComps.mockResolvedValue({
+      patch: '19.2b',
+      comps: [
+        { name: 'Una S', tier: 'S', style: 'Fast 8', champions: ['Annie'] },
+        { name: 'Una A', tier: 'A', style: null, champions: ['Ashe'] },
+      ],
+    });
+    const { text } = await run('.compo s');
+    expect(text).toContain('Una S (tier S)');
+    expect(text).toContain('023f0000000000000000000000000000TFTSet19');
+    expect((await run('.compo A')).text).toContain('Una A (tier A)');
+    expect((await run('.compo B')).text).toContain('Se usa así: `.compo [S|A]`');
+  });
+
+  it('.compo avisa si no hay ninguna lista', async () => {
+    fetchComps.mockRejectedValue(new Error('caída'));
+    expect((await run('.compo')).text).toContain('No he podido leer las composiciones');
+  });
+
   it('.canalparches guarda el canal, enseña el parche actual y se puede quitar', async () => {
     const { send, text } = await run('.canalparches <#42>');
     expect(text).toContain('avisaré en <#42>');
@@ -77,7 +99,7 @@ describe('comandos', () => {
   });
 
   it('.canalparches rechaza a quien no administra, los canales sin permiso y el uso incorrecto', async () => {
-    expect((await run('.canalparches <#42>', { admin: false })).text).toContain('Gestionar servidor');
+    expect((await run('.canalparches <#42>', { admin: false })).text).toContain('Necesitas ser admin');
     expect((await run('.canalparches <#42>', { canWrite: false })).text).toContain('No puedo escribir');
     expect((await run('.canalparches <#99>')).text).toContain('No puedo escribir');
     expect((await run('.canalparches')).text).toContain('Se usa así');

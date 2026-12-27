@@ -1,10 +1,11 @@
 import { type Message, PermissionFlagsBits } from 'discord.js';
 import { type Translate, translator } from '../i18n/index.js';
+import { compCommand } from './comp.js';
 import { helpCommand } from './help.js';
 import { patchCommands } from './patch.js';
 import { type Command, type Services, UsageError, UserError } from './types.js';
 
-export const commands: Command[] = [helpCommand, ...patchCommands];
+export const commands: Command[] = [helpCommand, compCommand, ...patchCommands];
 
 /** Cómo se escribe un comando, por ejemplo ".canalparches <#canal|no>". */
 export function usageOf(command: Command, prefix: string, t: Translate): string {

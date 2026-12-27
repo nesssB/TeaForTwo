@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { CompList } from '../tft/comps.js';
 
 export interface GuildSettings {
   guildId: string;
@@ -33,6 +34,11 @@ export class Store {
         guild_id TEXT NOT NULL,
         update_key TEXT NOT NULL,
         PRIMARY KEY (guild_id, update_key)
+      );
+      CREATE TABLE IF NOT EXISTS comp_list (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        value TEXT NOT NULL,
+        saved_at INTEGER NOT NULL
       )
     `);
     // Bases de datos creadas antes de que existieran los hilos.
@@ -84,6 +90,18 @@ export class Store {
 
   markUpdateAnnounced(guildId: string, key: string): void {
     this.db.prepare('INSERT OR IGNORE INTO announced_updates (guild_id, update_key) VALUES (?, ?)').run(guildId, key);
+  }
+
+  /** Última lista de composiciones leída, común a todos los servidores. */
+  compList(): { value: CompList; savedAt: number } | null {
+    const row = this.db.prepare('SELECT value, saved_at FROM comp_list WHERE id = 1').get();
+    return row ? { value: JSON.parse(String(row.value)) as CompList, savedAt: Number(row.saved_at) } : null;
+  }
+
+  saveCompList(value: CompList, savedAt: number): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO comp_list (id, value, saved_at) VALUES (1, ?, ?)')
+      .run(JSON.stringify(value), savedAt);
   }
 
   close(): void {

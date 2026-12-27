@@ -3,9 +3,11 @@ import { handleMessage } from './commands/index.js';
 import { loadConfig } from './config.js';
 import { Store } from './db/store.js';
 import { explainStartupError } from './startupError.js';
+import { CompSource } from './tft/comps.js';
 import { DiscordPublisher } from './tft/discordPublisher.js';
 import { fetchLatestPatch } from './tft/patch.js';
 import { PatchWatcher } from './tft/patchWatcher.js';
+import { fetchComps } from './tft/tftactics.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -15,11 +17,12 @@ async function main(): Promise<void> {
     // Nadie puede usar el bot para mencionar a otras personas.
     allowedMentions: { parse: [], repliedUser: false },
   });
+  const comps = new CompSource(store, fetchComps);
   const watcher = new PatchWatcher(store, fetchLatestPatch, new DiscordPublisher(client));
 
   client.on(Events.Error, (error) => console.error('Error de Discord:', error));
   client.on(Events.MessageCreate, (message) => {
-    handleMessage(message, { store, fetchPatch: fetchLatestPatch, checkPatches: () => watcher.check() }).catch((error) =>
+    handleMessage(message, { store, fetchPatch: fetchLatestPatch, comps, checkPatches: () => watcher.check() }).catch((error) =>
       console.error('Error al tratar un mensaje:', error),
     );
   });

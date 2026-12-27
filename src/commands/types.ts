@@ -1,11 +1,13 @@
 import type { Message } from 'discord.js';
 import type { GuildSettings, Store } from '../db/store.js';
 import type { MessageKey, Translate } from '../i18n/index.js';
+import type { CompSource } from '../tft/comps.js';
 import type { FetchPatch } from '../tft/patchWatcher.js';
 
 export interface Services {
   store: Store;
   fetchPatch: FetchPatch;
+  comps: CompSource;
   /** Mira ya si hay algo que anunciar, sin esperar a la siguiente comprobación. */
   checkPatches: () => Promise<void>;
 }
