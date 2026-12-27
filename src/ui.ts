@@ -4,6 +4,7 @@ import type { Translate } from './i18n/index.js';
 import type { Build, PickedComp } from './tft/comps.js';
 import type { Patch } from './tft/patch.js';
 import type { PatchUpdate } from './tft/patchUpdates.js';
+import { type NameKind, translateName } from './tft/riotNames.js';
 import { COMPS_URL } from './tft/tftactics.js';
 
 /** Colores de la estética Arcano. */
@@ -87,16 +88,17 @@ export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = fals
   return embed;
 }
 
-/** "**Ahri**: Jeweled Gauntlet, Nashor's Tooth ×2" */
-function buildLine({ champion, items }: Build): string {
+/** "**Ahri**: Guantelete enjoyado, Diente de Nashor ×2" */
+function buildLine({ champion, items }: Build, translate: (name: string) => string): string {
   const counted = [...new Set(items)].map((item) => {
     const count = items.filter((other) => other === item).length;
-    return count > 1 ? `${item} ×${count}` : item;
+    return count > 1 ? `${translate(item)} ×${count}` : translate(item);
   });
   return `**${escapeMarkdown(champion)}**: ${escapeMarkdown(counted.join(', '))}`;
 }
 
-export function compEmbed(t: Translate, comp: PickedComp): EmbedBuilder {
+export function compEmbed(t: Translate, locale: string, comp: PickedComp): EmbedBuilder {
+  const translate = (kind: NameKind) => (name: string) => translateName(comp.translations, locale, kind, name);
   const code = comp.code ? `\`\`\`\n${comp.code}\n\`\`\`${t('comp.how')}` : t('comp.noCode');
   const source = `${t('comp.source', { patch: comp.patch })} [TFTactics](${COMPS_URL})`;
   const embed = new EmbedBuilder()
@@ -105,10 +107,10 @@ export function compEmbed(t: Translate, comp: PickedComp): EmbedBuilder {
     .setDescription(comp.style ? `**${escapeMarkdown(comp.style)}**\n${source}` : source)
     .addFields({ name: t('comp.champions'), value: escapeMarkdown(comp.champions.join(', ')).slice(0, 1024) });
   if (comp.builds?.length) {
-    embed.addFields({ name: t('comp.items'), value: comp.builds.map(buildLine).join('\n').slice(0, 1024) });
+    embed.addFields({ name: t('comp.items'), value: comp.builds.map((build) => buildLine(build, translate('items'))).join('\n').slice(0, 1024) });
   }
   if (comp.traits.length > 0) {
-    embed.addFields({ name: t('comp.traits'), value: escapeMarkdown(comp.traits.join(', ')).slice(0, 1024) });
+    embed.addFields({ name: t('comp.traits'), value: escapeMarkdown(comp.traits.map(translate('traits')).join(', ')).slice(0, 1024) });
   }
   return embed.addFields({ name: t('comp.code'), value: code });
 }

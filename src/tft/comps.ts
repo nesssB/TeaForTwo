@@ -1,6 +1,7 @@
 import type { Store } from '../db/store.js';
 import { matchNames, nameKey } from './names.js';
 import { teamCode } from './planner.js';
+import { type NameKind, type Translations, translateName } from './riotNames.js';
 
 export type Tier = 'S' | 'A';
 
@@ -27,6 +28,10 @@ export interface CompList {
   comps: Comp[];
   /** Todos los campeones y rasgos del set, también los que no salen en ninguna composición. */
   names: string[];
+  /** Falta si no se pudo leer. */
+  translations?: Translations;
+  /** Versión de estos datos cuando se guardaron. */
+  format?: number;
 }
 
 /** Condiciones que debe cumplir la composición. Las que faltan no filtran. */
@@ -36,6 +41,8 @@ export interface CompFilter {
   style?: string;
   /** Nombre de un campeón o de un rasgo. */
   search?: string;
+  /** Nombre de un objeto recomendado para alguno de sus campeones. */
+  item?: string;
 }
 
 /** "Slow Roll (6)", "reroll 6" y "reroll6" son la misma clave. */
@@ -49,7 +56,7 @@ function hasStyle(comp: Comp, style: string): boolean {
   return Boolean(key) && (key === wanted || (!/\d/.test(wanted) && key!.startsWith(wanted)));
 }
 
-export type PickedComp = Comp & { patch: string; code: string | null };
+export type PickedComp = Comp & Pick<CompList, 'patch' | 'translations'> & { code: string | null };
 
 export interface CompPair {
   first: PickedComp;
@@ -58,8 +65,21 @@ export interface CompPair {
   shared: string[];
 }
 
+function itemsOf(comp: Comp): string[] {
+  return comp.builds?.flatMap((build) => build.items) ?? [];
+}
+
+/** Los nombres en inglés que encajan con lo escrito en inglés o en cualquier idioma del bot. */
+function findNames(search: string, kind: NameKind, names: string[], translations: Translations = {}): string[] {
+  const written = (name: string) => [name, ...Object.keys(translations).map((locale) => translateName(translations, locale, kind, name))];
+  const found = matchNames(search, names.flatMap(written));
+  return names.filter((name) => written(name).some((text) => found.includes(text)));
+}
+
 const DAY = 24 * 60 * 60_000;
 const RETRY = 60 * 60_000;
+/** Súbelo al cambiar lo que se guarda en la lista, para que se vuelva a leer. */
+const FORMAT = 2;
 
 /** Composiciones S y A. Lee la web una vez al día como mucho y, si falla, usa la última lista guardada. */
 export class CompSource {
@@ -107,7 +127,15 @@ export class CompSource {
 
   /** Si lo escrito es un campeón o un rasgo del set. */
   async knows(search: string): Promise<boolean> {
-    return matchNames(search, (await this.list()).names).length > 0;
+    const { names, translations } = await this.list();
+    return findNames(search, 'traits', names, translations).length > 0;
+  }
+
+  /** Si lo escrito es un objeto, aunque ninguna composición lo lleve. */
+  async knowsItem(item: string): Promise<boolean> {
+    const { comps, translations = {} } = await this.list();
+    const official = Object.values(translations).flatMap((names) => Object.entries(names.items ?? {}).flat());
+    return matchNames(item, [...official, ...comps.flatMap(itemsOf)]).length > 0;
   }
 
   /** Los estilos que tiene alguna composición ahora mismo. */
@@ -116,14 +144,17 @@ export class CompSource {
     return [...new Set(styles)].sort();
   }
 
-  /** Las composiciones del tier y estilo pedidos y, de ellas, las que cumplen también la búsqueda. */
-  private async candidates({ tier, style, search }: CompFilter): Promise<{ all: PickedComp[]; matching: PickedComp[] }> {
-    const { patch, comps, names } = await this.list();
+  /** Las composiciones del tier y estilo pedidos y, de ellas, las que cumplen también lo demás. */
+  private async candidates({ tier, style, search, item }: CompFilter): Promise<{ all: PickedComp[]; matching: PickedComp[] }> {
+    const { patch, comps, names, translations } = await this.list();
     const every = comps
       .filter((comp) => (!tier || comp.tier === tier) && (!style || hasStyle(comp, style)))
-      .map((comp) => ({ ...comp, patch, code: teamCode(comp.champions, Number.parseInt(patch, 10)) }));
-    const wanted = search && matchNames(search, names);
-    const matches = (comp: Comp) => !wanted || [...comp.champions, ...comp.traits].some((name) => wanted.includes(name));
+      .map((comp) => ({ ...comp, patch, translations, code: teamCode(comp.champions, Number.parseInt(patch, 10)) }));
+    const wanted = search && findNames(search, 'traits', names, translations);
+    const items = item && findNames(item, 'items', comps.flatMap(itemsOf), translations);
+    const matches = (comp: Comp) =>
+      (!wanted || [...comp.champions, ...comp.traits].some((name) => wanted.includes(name))) &&
+      (!items || itemsOf(comp).some((name) => items.includes(name)));
     // Mejor las que se puedan pegar, si las hay.
     const ready = every.filter((comp) => comp.code);
     const all = ready.some(matches) ? ready : every;
@@ -145,13 +176,19 @@ export class CompSource {
     const list = this.store.compList();
     // Las listas guardadas antes de poder filtrar no tienen nombres ni rasgos: hay que leerlas otra vez.
     if (!list?.value.names) return null;
-    // Sin objetos sirve si la web falla, pero hay que intentar leerla ya.
-    return list.value.comps.every((comp) => comp.builds) ? list : { ...list, savedAt: 0 };
+    // Una lista incompleta sirve si la web falla, pero hay que intentar leerla ya.
+    const complete = list.value.translations && list.value.format === FORMAT;
+    return complete ? list : { ...list, savedAt: 0 };
   }
 
   private async refresh(): Promise<void> {
     try {
-      this.store.saveCompList(await this.fetchComps(), this.now());
+      const list = await this.fetchComps();
+      if (!list.translations) {
+        list.translations = this.saved()?.value.translations;
+        this.nextTry = this.now() + RETRY;
+      }
+      this.store.saveCompList({ ...list, format: FORMAT }, this.now());
     } catch (error) {
       this.nextTry = this.now() + RETRY;
       console.error('No se pudieron leer las composiciones; se reintentará en una hora:', error);

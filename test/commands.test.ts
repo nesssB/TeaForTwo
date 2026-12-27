@@ -79,6 +79,9 @@ it('separa el tier y el campeón en cualquier orden', () => {
   expect(parseFilter('s')).toEqual({ tier: 'S' });
   expect(parseFilter('Miss  Fortune')).toEqual({ search: 'Miss Fortune' });
   expect(parseFilter('A miss fortune')).toEqual({ tier: 'A', search: 'miss fortune' });
+  expect(parseFilter('item:filo infinito')).toEqual({ item: 'filo infinito' });
+  expect(parseFilter('S fast 8 Item: filo infinito')).toEqual({ tier: 'S', style: 'fast 8', item: 'filo infinito' });
+  expect(parseFilter('annie item:filo infinito reroll6 a')).toEqual({ tier: 'A', style: 'reroll 6', search: 'annie', item: 'filo infinito' });
   expect(parseFilter('miss fortune a')).toEqual({ tier: 'A', search: 'miss fortune' });
 });
 
@@ -122,14 +125,20 @@ describe('comandos', () => {
         { name: 'Una A', tier: 'A', style: null, champions: ['Ashe'], traits: [] },
       ],
       names: ['Annie', 'Ashe', 'Beach Pop'],
+      translations: { es: { items: { redbuff: 'Mejora roja' }, traits: {} } },
     });
     const { text } = await run('.compo s');
     expect(text).toContain('Una S (tier S)');
-    expect(text).toContain('**Annie**: Blue Buff, Red Buff ×2');
+    expect(text).toContain('**Annie**: Blue Buff, Mejora roja ×2');
     expect(text).toContain('023f0000000000000000000000000000TFTSet19');
     expect((await run('.compo A')).text).toContain('Una A (tier A)');
     expect((await run('.compo ashe')).text).toContain('Una A (tier A)');
     expect((await run('.compo beach pop')).text).toContain('Una S (tier S)');
+    expect((await run('.compo item:mejora roja')).text).toContain('Una S (tier S)');
+    expect((await run('.compo mejora roja')).text).toContain('pon item: delante, así: item:mejora roja');
+    expect((await run('.compo item:patata')).text).toContain('ningún objeto que se llame patata');
+    expect((await run('.compo ashe item:mejora roja')).text).toContain('con ashe + mejora roja');
+    expect((await run('.compo item:')).text).toContain('Se usa así');
     expect((await run('.compo S ashe')).text).toContain('no hay ninguna composición con ashe y esos filtros');
     expect((await run('.compo fast8')).text).toContain('Una S (tier S)');
     expect((await run('.compo fast9')).text).toContain('no hay composiciones fast 9. Estilos disponibles: Fast 8.');

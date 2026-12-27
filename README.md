@@ -34,8 +34,8 @@ No tengas los dos modos en marcha a la vez con el mismo token: el bot responder�
 | Comando | Qué hace |
 | --- | --- |
 | `.ayuda` | Muestra la lista de comandos |
-| `.compo [S\|A] [estilo] [campeón o rasgo]` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego. Ejemplos: `.compo S`, `.compo annie`, `.compo reroll6`, `.compo pentakill`, `.compo S fast8 kayle` |
-| `.compo-double [S\|A] [estilo] [campeón o rasgo]` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten. El tier y el estilo valen para las dos; el campeón o rasgo, para una al menos |
+| `.compo [S\|A] [estilo] [campeón o rasgo] [item:objeto]` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego. Ejemplos: `.compo S`, `.compo annie`, `.compo reroll6`, `.compo pentakill`, `.compo item:filo infinito`, `.compo S fast8 kayle` |
+| `.compo-double [S\|A] [estilo] [campeón o rasgo] [item:objeto]` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten. El tier y el estilo valen para las dos; el campeón, rasgo u objeto, para una al menos |
 | `.play <nombre o enlace>` | Pone una canción o una lista en tu canal de voz. También `.p` |
 | `.salta` | Pasa a la siguiente canción. También `.skip` |
 | `.mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual. También `.shuffle` |
@@ -54,7 +54,9 @@ En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes,
 
 ## Composiciones
 
-Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `.compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que TFTactics recomienda para los carries y el tanque principal, con sus nombres en inglés. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo.
+Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `.compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que TFTactics recomienda para los carries y el tanque principal, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, con `item:` delante, las que se lo recomiendan a alguien. De los dos vale el nombre en español o en inglés, o una parte.
+
+TFTactics está en inglés. Los nombres de objetos y rasgos en español son los oficiales de Riot, leídos de [Data Dragon](https://developer.riotgames.com/docs/tft) a la vez que la lista; si falta alguno, sale en inglés.
 
 Los estilos son los de TFTactics. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 
@@ -83,6 +85,6 @@ La configuración de cada servidor se guarda en una base de datos SQLite: en `da
 
 Antes de cada commit: `npm test` y `npm run typecheck`.
 
-Los textos están en `src/i18n/es.json`. Para añadir un idioma, crea otro JSON con las mismas claves y regístralo en `src/i18n/index.ts`.
+Los textos están en `src/i18n/es.json`. Para añadir un idioma, crea otro JSON con las mismas claves y regístralo en `src/i18n/index.ts` y en `RIOT_LOCALES`, en `src/tft/patch.ts`.
 
 TeaForTwo no está respaldado por Riot Games.

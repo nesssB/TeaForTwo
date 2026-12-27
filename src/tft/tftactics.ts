@@ -1,5 +1,6 @@
 import type { Build, Comp, CompList } from './comps.js';
 import { decodeEntities, getPage } from './patch.js';
+import { fetchTranslations } from './riotNames.js';
 
 export const COMPS_URL = 'https://tftactics.gg/tierlist/team-comps';
 const TRAIT_URLS = ['https://tftactics.gg/db/origins/', 'https://tftactics.gg/db/classes/'];
@@ -87,5 +88,11 @@ export function parseComps(html: string, traits: Trait[]): CompList {
 
 export async function fetchComps(): Promise<CompList> {
   const [comps, ...traitPages] = await Promise.all([COMPS_URL, ...TRAIT_URLS].map(getPage));
-  return parseComps(comps!, traitPages.flatMap(parseTraits));
+  const list = parseComps(comps!, traitPages.flatMap(parseTraits));
+  // Sin traducciones se muestran los nombres en inglés.
+  const translations = await fetchTranslations().catch((error) => {
+    console.error('No se pudieron leer los nombres oficiales de Riot:', error);
+    return undefined;
+  });
+  return { ...list, translations };
 }

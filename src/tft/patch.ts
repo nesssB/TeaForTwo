@@ -10,7 +10,7 @@ export interface Patch {
 }
 
 const ORIGIN = 'https://teamfighttactics.leagueoflegends.com';
-const RIOT_LOCALES: Record<string, string> = { es: 'es-es', en: 'en-us' };
+export const RIOT_LOCALES: Record<string, string> = { es: 'es-es', en: 'en-us' };
 
 export function comparePatches(a: string, b: string): number {
   const [aSet = 0, aPatch = 0] = a.split('.').map(Number);

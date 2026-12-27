@@ -3,6 +3,7 @@ import { Store } from '../src/db/store.js';
 import { type CompList, CompSource } from '../src/tft/comps.js';
 import { matchNames } from '../src/tft/names.js';
 import { teamCode } from '../src/tft/planner.js';
+import { pairNames, translateName } from '../src/tft/riotNames.js';
 import { parseComps, parseTraits, type Trait } from '../src/tft/tftactics.js';
 
 const HOUR = 60 * 60_000;
@@ -30,6 +31,15 @@ describe('código del creador de equipos', () => {
   });
 });
 
+it('traduce por el id de Riot y deja en inglés lo que falte', () => {
+  const english = { DA_A: { name: "Nashor's Tooth" }, DA_B: { name: 'Nuevo' } };
+  const spanish = { DA_A: { name: 'Diente de Nashor' } };
+  const es = { items: pairNames(english, spanish), traits: {} };
+  expect(translateName({ es }, 'es', 'items', "Nashor's Tooth")).toBe('Diente de Nashor');
+  expect(translateName({ es }, 'es', 'items', 'Nuevo')).toBe('Nuevo');
+  expect(translateName(undefined, 'es', 'items', 'Rock')).toBe('Rock');
+});
+
 it('busca campeones sin exigir signos ni el nombre entero', () => {
   const champions = ["Kai'Sa", 'Vi', 'Viego', 'Akali K/DA', 'Akali True Damage', 'Baron Nashor', 'Dr. Mundo'];
   expect(matchNames('kaisa', champions)).toEqual(["Kai'Sa"]);
@@ -37,6 +47,8 @@ it('busca campeones sin exigir signos ni el nombre entero', () => {
   expect(matchNames('akali', champions)).toEqual(['Akali K/DA', 'Akali True Damage']);
   expect(matchNames('barón', champions)).toEqual(['Baron Nashor']);
   expect(matchNames('mundo', champions)).toEqual(['Dr. Mundo']);
+  expect(matchNames('nashor', [...champions, "Nashor's Tooth"])).toEqual(['Baron Nashor', "Nashor's Tooth"]);
+  expect(matchNames('ash', ['Ashe', "Nashor's Tooth"])).toEqual(['Ashe']);
   expect(matchNames('8-bit', ['8-Bit'])).toEqual(['8-Bit']);
   expect(matchNames('?', champions)).toEqual([]);
 });
@@ -92,6 +104,7 @@ describe('CompSource', () => {
     patch: '19.2b',
     comps: [{ name, tier: 'S', style: null, champions: [champion], traits: [], builds: [] }],
     names: ['Annie', "Kai'Sa"],
+    translations: {},
   });
   let time: number;
   let store: Store;
@@ -129,15 +142,57 @@ describe('CompSource', () => {
     expect(fetchComps).toHaveBeenCalledTimes(3);
   });
 
-  it('renueva ya una lista guardada sin objetos, pero la usa si la web falla', async () => {
-    const old = list('antigua');
-    delete old.comps[0]!.builds;
-    store.saveCompList(old, time);
+  it('renueva ya una lista guardada por una versión anterior, pero la usa si la web falla', async () => {
+    store.saveCompList(list('antigua'), time);
     fetchComps.mockRejectedValueOnce(new Error('caída'));
     const comps = source();
     expect((await comps.pick())?.name).toBe('antigua');
     time += HOUR;
     expect((await comps.pick())?.name).toBe('primera');
+  });
+
+  it('busca los rasgos por su nombre en español o en inglés', async () => {
+    const [first] = list('una').comps;
+    const translations = { es: { items: {}, traits: { bodyguard: 'Guardaespaldas' } } };
+    fetchComps.mockResolvedValue({ patch: '19.2', comps: [{ ...first!, traits: ['Bodyguard'] }], names: ['Annie', 'Bodyguard'], translations });
+    const comps = source();
+    for (const search of ['guardaesp', 'Bodyguard', 'annie']) expect((await comps.pick({ search }))?.name).toBe('una');
+    expect(await comps.knows('Guardaespaldas')).toBe(true);
+  });
+
+  it('busca por objeto y no lo confunde con un rasgo del mismo nombre', async () => {
+    const translations = { es: { items: { ionicspark: 'Chispa iónica', bluebuff: 'Mejora azul' }, traits: { ionicspark: 'Ionic Spark' } } };
+    const base = { tier: 'A' as const, style: null, traits: [] };
+    const comps = [
+      { ...base, name: 'con objeto', champions: ['Annie'], builds: [{ champion: 'Annie', items: ['Ionic Spark'] }] },
+      { ...base, name: 'con rasgo', champions: ["Kai'Sa"], traits: ['Rock'], builds: [] },
+    ];
+    fetchComps.mockResolvedValue({ patch: '19.2', comps, names: ['Annie', "Kai'Sa", 'Rock'], translations });
+    const found = source();
+    for (const item of ['chispa', 'iónica', 'ionic spark']) expect((await found.pick({ item }))?.name).toBe('con objeto');
+    expect((await found.pick({ item: 'chispa', search: 'annie' }))?.name).toBe('con objeto');
+    expect(await found.pick({ item: 'chispa', search: 'rock' })).toBeNull();
+    expect(await found.pick({ search: 'chispa' })).toBeNull();
+    // Existe, pero ninguna composición lo lleva.
+    expect(await found.pick({ item: 'mejora azul' })).toBeNull();
+    expect(await found.knowsItem('mejora azul')).toBe(true);
+    expect(await found.knowsItem('mejora verde')).toBe(false);
+  });
+
+  it('si fallan las traducciones conserva las anteriores, o reintenta en una hora si no había', async () => {
+    const { translations, ...untranslated } = list('sin traducir');
+    fetchComps.mockResolvedValue(untranslated);
+    const comps = source();
+    await comps.pick();
+    await comps.pick();
+    expect(fetchComps).toHaveBeenCalledTimes(1);
+    time += HOUR;
+    const es = { items: {}, traits: { rock: 'Rock' } };
+    fetchComps.mockResolvedValue({ ...list('traducida'), translations: { es } });
+    expect((await comps.pick())?.translations).toEqual({ es });
+    time += 25 * HOUR;
+    fetchComps.mockResolvedValue({ ...untranslated });
+    expect(await comps.pick()).toMatchObject({ name: 'sin traducir', translations: { es } });
   });
 
   it('filtra por rasgo activo y distingue lo que no existe', async () => {
