@@ -8,7 +8,7 @@
   "help.canalparches": "Elige el canal donde aviso de los parches, o \"no\" para dejar de avisar",
   "usage.canalparches": "<#canal|no>",
   "error.usage": "Se usa así: `{usage}`",
-  "error.admin": "Ese comando necesita el permiso Gestionar servidor.",
+  "error.admin": "Necesitas ser admin para ese comando.",
   "error.unexpected": "Algo ha fallado. Prueba otra vez; si se repite, mira el registro del bot.",
   "patch.title": "Parche {version} de TFT",
   "patch.again": "Este parche tiene actualizaciones intermedias. Están en el hilo:",
