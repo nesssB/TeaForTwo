@@ -213,7 +213,7 @@ it('explica los fallos de arranque habituales', () => {
 describe('música', () => {
   it('.play busca y encola en el canal de voz de quien escribe', async () => {
     const { text } = await run('.play mi canción', { voice: 'v' });
-    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u');
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', false);
     expect(text).toContain('Añadida: **Canción**');
   });
 
@@ -233,6 +233,13 @@ describe('música', () => {
     lavalinkReady = false;
     expect((await run('.play x', { voice: 'v' })).text).toContain('servidor de música');
     expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('.radio pide además seguir con canciones parecidas', async () => {
+    const { text } = await run('.radio mi canción', { voice: 'v' });
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', true);
+    expect(text).toContain('Añadida: **Canción**. Cuando acabe la cola, seguiré con canciones parecidas.');
+    expect((await run('.radio', { voice: 'v' })).text).toContain('Se usa así');
   });
 
   it('.play avisa si no encuentra nada o si falla la carga', async () => {
@@ -304,7 +311,7 @@ describe('.canalmusica', () => {
     moveCard.mockReset();
     expect((await run('.canalmusica <#42>', { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
-    for (const command of ['.play x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.para']) {
+    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.para']) {
       expect((await run(command, { voice: 'v', channelId: '7' })).text).toContain('tienes que ir a <#42>');
     }
     expect(enqueue).not.toHaveBeenCalled();

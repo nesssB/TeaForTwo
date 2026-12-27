@@ -1,8 +1,8 @@
 import { type GuildMember, PermissionFlagsBits, type VoiceBasedChannel } from 'discord.js';
-import type { Player } from 'lavalink-client';
+import type { Player, SearchResult } from 'lavalink-client';
 import { Music } from '../music/music.js';
 import { queueEmbed, shortTitle } from '../ui.js';
-import { channelArg, type Command, UsageError, UserError } from './types.js';
+import { channelArg, type Command, type Context, UsageError, UserError } from './types.js';
 
 const NEEDED = [
   PermissionFlagsBits.ViewChannel,
@@ -27,6 +27,26 @@ export function activePlayer(music: Music, guildId: string, member: GuildMember 
   return player;
 }
 
+/** Busca lo escrito y lo añade a la cola, comprobando antes que se pueda. */
+async function enqueue({ message, args, music }: Context, radio = false): Promise<SearchResult> {
+  if (!args) throw new UsageError();
+  const channel = voiceChannel(music, message.guildId, message.member);
+  if (!music.ready) throw new UserError('music.offline');
+  if (!Music.canJoin(channel)) throw new UserError('music.noPermission');
+  // Discord deja poner <enlace> para que no salga la vista previa.
+  const query = args.replace(/^<(https?:\/\/\S+)>$/, '$1');
+  const result = await music.enqueue(channel, message.channelId, query, message.author.id, radio).catch((error) => {
+    console.error('No se pudo cargar la canción:', error);
+    throw new UserError('music.loadFailed');
+  });
+  if (!result) throw new UserError('music.notFound');
+  return result;
+}
+
+function resultTitle(result: SearchResult): string {
+  return shortTitle((result.loadType === 'playlist' ? result.playlist?.name : result.tracks[0]?.info.title) ?? '?');
+}
+
 /** Baraja la cola y devuelve cuántas canciones hay en ella. */
 export async function shuffleQueue(music: Music, player: Player): Promise<number> {
   if (player.queue.tracks.length < 2) throw new UserError('music.shuffleFew');
@@ -40,23 +60,23 @@ export const musicCommands: Command[] = [
     group: 'music',
     help: 'help.play',
     usage: 'usage.play',
-    async run({ message, args, music, t }) {
-      if (!args) throw new UsageError();
-      const channel = voiceChannel(music, message.guildId, message.member);
-      if (!music.ready) throw new UserError('music.offline');
-      if (!Music.canJoin(channel)) throw new UserError('music.noPermission');
-      // Discord deja poner <enlace> para que no salga la vista previa.
-      const query = args.replace(/^<(https?:\/\/\S+)>$/, '$1');
-      const result = await music.enqueue(channel, message.channelId, query, message.author.id).catch((error) => {
-        console.error('No se pudo cargar la canción:', error);
-        throw new UserError('music.loadFailed');
-      });
-      if (!result) throw new UserError('music.notFound');
+    async run(context) {
+      const result = await enqueue(context);
+      const title = resultTitle(result);
+      const { message, t } = context;
       await message.reply(
-        result.loadType === 'playlist'
-          ? t('music.queuedMany', { count: result.tracks.length, title: shortTitle(result.playlist?.name ?? '?') })
-          : t('music.queued', { title: shortTitle(result.tracks[0]!.info.title) }),
+        result.loadType === 'playlist' ? t('music.queuedMany', { count: result.tracks.length, title }) : t('music.queued', { title }),
       );
+    },
+  },
+  {
+    name: 'radio',
+    group: 'music',
+    help: 'help.radio',
+    usage: 'usage.play',
+    async run(context) {
+      const result = await enqueue(context, true);
+      await context.message.reply(context.t('music.radioStart', { title: resultTitle(result) }));
     },
   },
   {
