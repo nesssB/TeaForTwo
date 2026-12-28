@@ -10,6 +10,9 @@ import { explainStartupError } from '../src/startupError.js';
 import { CompSource } from '../src/tft/comps.js';
 import type { Patch } from '../src/tft/patch.js';
 
+// Sin esperar a que se paren los dados.
+vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn() }));
+
 const patch: Patch = { version: '19.2', url: 'https://example.com/19-2', description: 'Notas', image: null, updates: [] };
 let store: Store;
 const fetchPatch = vi.fn();
@@ -96,7 +99,7 @@ async function run(
     store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown, prefix,
   });
   const answers = [interaction.reply, interaction.editReply, interaction.followUp].flatMap((call) => call.mock.calls.map(([content]) => content));
-  const [answer] = answers as { flags?: number; embeds?: { data: { fields: { value: string }[] } }[] }[];
+  const [answer] = answers.filter((content) => !(content as { files?: unknown })?.files) as { flags?: number; embeds?: { data: { fields: { value: string }[] } }[] }[];
   return { interaction, answer, send, text: JSON.stringify(answers), hidden: answer?.flags === 64, count: answers.length };
 }
 

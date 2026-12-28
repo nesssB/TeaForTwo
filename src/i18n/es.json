@@ -60,6 +60,7 @@
   "comp.noneWith": "Ahora mismo no hay ninguna composición con {search} y esos filtros.",
   "comp.avoiding": "Evitando **{avoided}**, te enseño {count} de {total}:",
   "comp.noneAvoiding": "No queda ninguna composición con esos filtros si quitamos todo eso. Prueba a poner menos cosas en **evitar**.",
+  "comp.rolling": "Tirando los dados…",
   "comp.again": "Otra",
   "comp.againMany": "Otras",
   "comp.againPair": "Otra pareja",

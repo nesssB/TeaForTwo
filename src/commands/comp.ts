@@ -4,6 +4,7 @@ import type { CompFilter, CompSource } from '../tft/comps.js';
 import { translateName } from '../tft/riotNames.js';
 import { compEmbed, plainText } from '../ui.js';
 import { withAgain } from './compButton.js';
+import { rollDice } from './dice.js';
 import { type Command, type Context, UserError } from './types.js';
 
 /** Cuántas composiciones se enseñan al evitar algo, para elegir. */
@@ -107,7 +108,10 @@ function compCommand(name: string, help: MessageKey, search: CompSearch): Comman
     async run(context) {
       const { comps, reply, settings, t } = context;
       const filter = await readFilter(context);
-      await reply(withAgain(await search({ comps, locale: settings.locale, t }, filter), search, filter));
+      const answer = await search({ comps, locale: settings.locale, t }, filter);
+      await rollDice(t, reply);
+      // attachments: [] quita el GIF.
+      await reply({ ...withAgain(answer, search, filter), attachments: [] });
     },
   };
 }

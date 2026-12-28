@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type { Interaction } from 'discord.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { compCommands } from '../src/commands/comp.js';
@@ -6,6 +7,9 @@ import type { Context } from '../src/commands/types.js';
 import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
 import { type CompList, CompSource } from '../src/tft/comps.js';
+
+// Sin esperar a que se paren los dados.
+vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn() }));
 
 interface Answer {
   content?: string;
@@ -34,15 +38,14 @@ beforeEach(() => {
 const button = (answer: Answer) => answer.components?.[0]?.toJSON().components[0];
 const titles = (answer: Answer) => answer.embeds.map(({ data }) => data.title.split(' ')[0]!);
 
-async function use(name: string, values: Record<string, string> = {}): Promise<Answer> {
-  const reply = vi.fn();
+async function use(name: string, values: Record<string, string> = {}, reply = vi.fn()): Promise<Answer> {
   const interaction = { options: { getString: (option: string) => values[option] ?? null } };
   const context = { comps, interaction, reply, settings: { locale: 'es' }, t: translator('es') } as unknown as Context;
   await compCommands.find((command) => command.name === name)!.run(context);
-  return reply.mock.calls[0]![0];
+  return reply.mock.lastCall![0];
 }
 
-async function press(customId: string) {
+async function press(customId: string, { diceFail = false } = {}) {
   const interaction = {
     isButton: () => true,
     inCachedGuild: () => true,
@@ -54,10 +57,14 @@ async function press(customId: string) {
     update: vi.fn(async (_content: unknown) => void (interaction.replied = true)),
     editReply: vi.fn(async (_content: unknown) => {}),
     reply: vi.fn(async (_content: unknown) => {}),
-    followUp: vi.fn(async (_content: unknown) => {}),
+    followUp: vi.fn(async (content: { files?: unknown }) => {
+      if (content.files && diceFail) throw new Error('sin permiso');
+      return { id: 'nuevo' };
+    }),
   };
   await handleCompButton(interaction as unknown as Interaction, { store, comps });
-  return { interaction, answer: interaction.followUp.mock.calls[0]?.[0] as Answer };
+  const sent = [...interaction.followUp.mock.calls, ...interaction.editReply.mock.calls].map(([content]) => content as Answer & { files?: unknown });
+  return { interaction, answer: sent.find((content) => !content.files && (content.embeds || content.content))! };
 }
 
 it('sin filtros saca todas antes de repetir, y quita el botón anterior', async () => {
@@ -66,7 +73,7 @@ it('sin filtros saca todas antes de repetir, y quita el botón anterior', async 
   for (let i = 0; i < 4; i++) {
     expect(button(answer)?.label).toBe('Otra');
     const pressed = await press(button(answer)!.custom_id);
-    expect(pressed.interaction.editReply).toHaveBeenCalledExactlyOnceWith({ components: [] });
+    expect(pressed.interaction.editReply).toHaveBeenNthCalledWith(1, { components: [] });
     answer = pressed.answer;
     seen.push(...titles(answer));
   }
@@ -126,4 +133,23 @@ it('no toca los botones de música', async () => {
   const { interaction } = await press('music:skip');
   expect(interaction.deferUpdate).not.toHaveBeenCalled();
   expect(interaction.update).not.toHaveBeenCalled();
+});
+
+it('antes de la composición salen los dados, que después se quitan', async () => {
+  const reply = vi.fn();
+  const answer = await use('compo', {}, reply);
+  expect(reply).toHaveBeenCalledTimes(2);
+  const [file] = reply.mock.calls[0]![0].files as { attachment: string }[];
+  expect(existsSync(file!.attachment)).toBe(true);
+  expect(answer).toMatchObject({ attachments: [] });
+  const { interaction } = await press(button(answer)!.custom_id);
+  expect(interaction.followUp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ files: [expect.anything()] }));
+  expect(interaction.editReply).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'nuevo', attachments: [] }));
+});
+
+it('si los dados fallan, la composición sale igual', async () => {
+  const reply = vi.fn().mockRejectedValueOnce(new Error('sin permiso'));
+  const answer = await use('compo', {}, reply);
+  expect(answer.embeds).toHaveLength(1);
+  expect((await press(button(answer)!.custom_id, { diceFail: true })).answer.embeds).toHaveLength(1);
 });

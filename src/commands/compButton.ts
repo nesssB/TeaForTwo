@@ -4,6 +4,7 @@ import { translator } from '../i18n/index.js';
 import type { CompFilter } from '../tft/comps.js';
 import { againButton, COMP_BUTTON } from '../ui.js';
 import type { CompAnswer, CompSearch } from './comp.js';
+import { rollDice } from './dice.js';
 import { type Services, UserError } from './types.js';
 
 /** Lo que hace falta para sacar otra composición como la de un mensaje. */
@@ -49,8 +50,11 @@ export async function handleCompButton(interaction: Interaction, { store, comps 
     if (repeated) return;
     const { filter, search, seen } = again;
     const answer = await search({ comps, locale, t }, { ...filter, seen });
-    await interaction.followUp(withAgain(answer, search, filter, seen));
     await interaction.editReply({ components: [] });
+    const rolling = await rollDice(t, (dice) => interaction.followUp(dice));
+    const next = withAgain(answer, search, filter, seen);
+    // attachments: [] quita el GIF.
+    await (rolling ? interaction.editReply({ ...next, message: rolling.id, attachments: [] }) : interaction.followUp(next));
   } catch (error) {
     if (again) again.used = false;
     if (!(error instanceof UserError)) console.error('Error en el botón de composiciones:', error);
