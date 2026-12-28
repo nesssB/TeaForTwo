@@ -12,9 +12,9 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - [ ] Página web para gestionar el bot.
 
+## [0.2.0] - 2026-12-28
 
-
-## [Sin publicar]
+Comandos de barra, más formas de sacar composiciones y una radio más completa. ✨
 
 ### ⬡ Comandos
 
@@ -29,7 +29,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - `/compo` y `/compo-double` tienen la opción `evitar`, para descartar campeones y rasgos. Con ella, `/compo` enseña hasta tres composiciones para elegir.
 - Botón "Otra" en `/compo` y `/compo-double`: da más con los mismos filtros, sin repetir las ya enseñadas mientras queden otras.
-- `/compo-double` junta una Slow Roll con una Fast, en vez de dos del mismo estilo.
+- `/compo-double` junta una Slow Roll con otra que no lo sea, en vez de dos del mismo estilo.
 - Animación de dados antes de cada composición. 🎲
 
 ### ⬡ Música
