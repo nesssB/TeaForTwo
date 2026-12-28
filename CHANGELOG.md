@@ -1,0 +1,57 @@
+# Cambios
+
+Historial de versiones de TeaForTwo, con la más reciente arriba.
+
+## TO-DO
+
+### Para la 0.2.0
+
+- [ ] Música: quitar una canción de la cola, con `.quita 3`.
+- [ ] Música: radio más variada, sin tantas canciones seguidas del mismo artista.
+- [ ] Música: repetir la canción o la cola, con `.repite`.
+- [ ] Composiciones: botón "Otra" en `.compo`, que saque otra con los mismos filtros y sin repetir las últimas.
+- [ ] Composiciones: guardar favoritas para volver a sacarlas.
+- [ ] Mantenimiento: avisar a quien administra el bot si algo se rompe, como YouTube o TFTactics.
+
+### Para la 0.3.0
+
+- [ ] Página web para gestionar el bot.
+
+## [Sin publicar]
+
+## [0.1.0] - 2026-12-27
+
+Primera versión de TeaForTwo, un bot de Discord para TFT y música. ✨
+
+### ⬡ Parches
+
+- Aviso automático de cada parche en el canal que elijas, con `.canalparches #canal`.
+- Las actualizaciones intermedias se publican en un hilo dentro de su parche.
+- `.parche` muestra el último parche.
+
+### ⬡ Composiciones
+
+- `.compo` da una composición aleatoria de tier S o A, con código para el creador de equipos y objetos recomendados.
+- `.compo-double` da dos composiciones del mismo estilo para Double Up, sin campeones en común siempre que sea posible.
+- Filtros por tier, estilo, campeón, rasgo y objeto, por ejemplo `.compo S fast8 item:guantelete`.
+- Objetos y rasgos en español.
+
+### ⬡ Música
+
+- `.play` con nombre o enlace de YouTube, listas incluidas.
+- `.radio canción` sigue con canciones parecidas.
+- `.cola`, `.mezcla`, `.salta`, `.pausa`, `.sigue`, `.volumen` y `.stop`.
+- Tarjeta con botones para controlar la música.
+- Canal exclusivo para la música con `.canalmusica #canal`.
+
+### ⬡ Seguridad y límites
+
+- Espera de 2 segundos entre comandos y cola de hasta 500 canciones.
+- Contenedores con permisos reducidos.
+
+### Limitaciones conocidas
+
+- La música de YouTube usa un plugin no oficial y puede fallar si YouTube cambia algo.
+- El código de equipo es para el Set 19 y habrá que actualizarlo con el siguiente.
+
+Composiciones de TFTactics. Proyecto de fans, sin relación con Riot Games.
