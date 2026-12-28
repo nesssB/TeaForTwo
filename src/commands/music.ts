@@ -125,6 +125,20 @@ export const musicCommands: Command[] = [
     },
   },
   {
+    name: 'quita',
+    aliases: ['remove'],
+    group: 'music',
+    help: 'help.quita',
+    usage: 'usage.quita',
+    async run({ message, args, music, settings, t }) {
+      if (!/^\d{1,4}$/.test(args)) throw new UsageError();
+      const player = activePlayer(music, message.guildId, message.member);
+      const removed = await music.remove(player, Number(args));
+      if (!removed) throw new UserError('music.removeUnknown', { queue: `${settings.prefix}cola` });
+      await message.reply(t('music.removed', { title: shortTitle(removed.info.title ?? '?') }));
+    },
+  },
+  {
     name: 'volumen',
     aliases: ['volume'],
     group: 'music',

@@ -42,13 +42,13 @@ El bot se reinicia solo al guardar cambios en el código. Para pararlo, pulsa Ct
 - Parar solo el bot: `docker compose stop bot`; volver a arrancarlo: `docker compose start bot`
 - Parar todo, también la música de pruebas: `docker compose down`. La configuración se conserva; no añadas `-v`, que la borra.
 
-El estable sigue con su versión aunque cambies el código o de rama, hasta que lo actualices. Para pasarle lo que ya has probado en `mvp`, con el commit hecho:
+El estable sigue con su versión aunque cambies el código o de rama, hasta que lo actualices. Para pasarle lo que ya has probado en `development`, con el commit hecho:
 
 ```sh
 git switch main
-git merge mvp
+git merge development
 docker compose up --build -d
-git switch mvp
+git switch development
 ```
 
 Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
@@ -66,6 +66,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `.pausa` y `.sigue` | Pausan la música y la reanudan. También `.pause` y `.resume` |
 | `.cola` | Muestra la canción que suena y las diez siguientes. También `.queue` |
 | `.volumen [0-100]` | Cambia el volumen, que se recuerda para la próxima vez; sin número, dice cuál es. También `.volume` |
+| `.quita <número>` | Quita de la cola la canción que tiene ese número en `.cola`. También `.remove` |
 | `.mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual. También `.shuffle` |
 | `.stop` | Quita la música y sale del canal de voz. También `.para` |
 | `.parche` | Muestra el último parche de TFT |

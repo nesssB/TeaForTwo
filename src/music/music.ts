@@ -135,6 +135,22 @@ export class Music {
     return count;
   }
 
+  /** Quita de la cola la canción de esa posición, desde 1, y la devuelve; null si no la hay. */
+  async remove(player: Player, position: number): Promise<Track | UnresolvedTrack | null> {
+    const track = player.queue.tracks[position - 1];
+    if (!track) return null;
+    await player.queue.splice(position - 1, 1);
+    const radio = this.radios.get(player);
+    if (radio) {
+      // Que la radio no la vuelva a poner ni se quede sin canciones.
+      remember(radio, track);
+      const { current, tracks } = player.queue;
+      if (current && tracks.length === 0) void this.extendRadio(player, radio, current);
+    }
+    this.refreshCard(player);
+    return track;
+  }
+
   /** Si hay música sonando, lleva su tarjeta y sus avisos a otro canal de texto. */
   moveCard(guildId: string, textChannelId: string): void {
     const player = this.player(guildId);

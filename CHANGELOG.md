@@ -6,7 +6,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.2.0
 
-- [ ] Música: quitar una canción de la cola, con `.quita 3`.
 - [ ] Música: radio más variada, sin tantas canciones seguidas del mismo artista.
 - [ ] Música: repetir la canción o la cola, con `.repite`.
 - [ ] Composiciones: botón "Otra" en `.compo`, que saque otra con los mismos filtros y sin repetir las últimas.
@@ -18,6 +17,10 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - [ ] Página web para gestionar el bot.
 
 ## [Sin publicar]
+
+### ⬡ Música
+
+- `.quita 3` quita de la cola la canción con ese número en `.cola`.
 
 ## [0.1.0] - 2026-12-27
 

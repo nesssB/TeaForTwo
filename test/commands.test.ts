@@ -21,6 +21,7 @@ const skip = vi.fn();
 const destroy = vi.fn();
 const shuffle = vi.fn();
 const moveCard = vi.fn();
+const remove = vi.fn();
 const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn() };
 let paused: boolean;
 let waiting: { info: { title: string; duration: number } }[];
@@ -55,6 +56,7 @@ async function run(content: string, { bot = false, guild = true, admin = true, c
     enqueue,
     shuffle,
     moveCard,
+    remove,
     room: () => room,
     player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, ...controls, skip, destroy } : undefined),
   } as unknown as Music;
@@ -333,6 +335,17 @@ it('.volumen cambia el volumen y lo recuerda', async () => {
   expect(store.guild('g').volume).toBe(30);
 });
 
+it('.quita saca de la cola la canción con ese número', async () => {
+  playingIn = 'v';
+  remove.mockReset().mockResolvedValueOnce({ info: { title: 'Fuera' } }).mockResolvedValueOnce(null);
+  expect((await run('.quita 2', { voice: 'v' })).text).toContain('Quitada de la cola: **Fuera**');
+  expect(remove).toHaveBeenCalledExactlyOnceWith(expect.anything(), 2);
+  expect((await run('.quita 99', { voice: 'v' })).text).toContain('con `.cola`');
+  for (const wrong of ['', 'x', '-1', '1.5']) expect((await run(`.quita ${wrong}`, { voice: 'v' })).text).toContain('Se usa así: `.quita <número>`');
+  expect((await run('.quita 1', { voice: 'otro' })).text).toContain('mi mismo canal');
+  expect(remove).toHaveBeenCalledTimes(2);
+});
+
 it('.mezcla baraja solo desde el mismo canal de voz', async () => {
   playingIn = 'v';
   shuffle.mockReset().mockResolvedValue(2);
@@ -346,7 +359,7 @@ describe('.canalmusica', () => {
     moveCard.mockReset();
     expect((await run('.canalmusica <#42>', { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
-    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.stop']) {
+    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.quita 1', '.volumen', '.stop']) {
       expect((await run(command, { voice: 'v', channelId: '7' })).text).toContain('tienes que ir a <#42>');
     }
     expect(enqueue).not.toHaveBeenCalled();
