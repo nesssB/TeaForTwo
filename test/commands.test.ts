@@ -117,7 +117,7 @@ describe('registro en Discord', () => {
 
   it('las opciones que se leen están registradas', () => {
     const options = commandData(commands.find(({ name }) => name === 'compo')!, '', t).options;
-    expect(options?.map(({ name }) => name)).toEqual(['tier', 'estilo', 'buscar', 'objeto']);
+    expect(options?.map(({ name }) => name)).toEqual(['tier', 'estilo', 'buscar', 'objeto', 'evitar']);
     expect(options?.every(({ type }) => type === ApplicationCommandOptionType.String)).toBe(true);
   });
 });
@@ -167,6 +167,23 @@ describe('comandos', () => {
     expect((await run('/compo', { estilo: 'fast9' })).text).toContain('no hay composiciones fast9. Estilos disponibles: Fast 8.');
     expect((await run('/compo', { tier: 'A', estilo: 'fast8' })).text).toContain('con esos filtros');
     expect((await run('/compo', { buscar: 'nadie' })).text).toContain('No conozco ningún campeón ni rasgo');
+  });
+
+  it('/compo evitar da varias sin esos campeones ni rasgos', async () => {
+    const comps = ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu'].map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: name === 'Vi' ? ['Classical'] : [] }));
+    fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu', 'Classical'], translations: { es: { items: {}, traits: { classical: 'Clásica' } } } });
+    const { answer, text } = await run('/compo', { evitar: 'jax clásica' });
+    expect(answer!.embeds).toHaveLength(3);
+    expect(text).toContain('Evitando **Jax, Clásica**, te enseño 3 de 4:');
+    expect(text).not.toMatch(/La de (Jax|Vi)/);
+    const two = await run('/compo-double', { evitar: 'annie, ashe, jax, vi' });
+    expect(two.text).toContain('La de Zac');
+    expect(two.text).toContain('La de Lulu');
+    expect((await run('/compo', { evitar: 'jax, patata' })).text).toContain('que se llame patata');
+    const none = await run('/compo', { buscar: 'jax', evitar: 'jax' });
+    expect(none.text).toContain('Prueba a poner menos cosas');
+    expect(none.answer).not.toHaveProperty('embeds');
+    expect((await run('/compo')).answer!.embeds).toHaveLength(1);
   });
 
   it('/compo-double da dos composiciones con sus códigos', async () => {

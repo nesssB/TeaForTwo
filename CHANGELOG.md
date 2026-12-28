@@ -30,6 +30,10 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - Los errores y avisos, como el de ir al canal de música, solo los ve quien usa el comando.
 - El bot ya no necesita leer los mensajes del servidor.
 
+### ⬡ Composiciones
+
+- `/compo` y `/compo-double` tienen la opción `evitar`, para descartar campeones y rasgos. Con ella, `/compo` enseña hasta tres composiciones para elegir.
+
 ### ⬡ Música
 
 - `/quita` quita de la cola la canción con ese número en `/cola`.

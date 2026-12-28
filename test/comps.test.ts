@@ -270,6 +270,18 @@ describe('CompSource', () => {
     expect(await source().pick({ search: '???' })).toBeNull();
   });
 
+  it('lee lo que se evita con o sin comas', async () => {
+    const translations = { es: { items: {}, traits: { classical: 'Clásica' } } };
+    fetchComps.mockResolvedValue({ ...list('una'), names: ['Jax', 'Miss Fortune', 'Gu Feng', 'Akali K/DA', 'Akali True Damage', 'Classical'], translations });
+    const comps = source();
+    const read = async (text: string) => { const { names, unknown } = await comps.readAvoid(text); return unknown ?? names; };
+    expect(await read('jax miss fortune gufeng')).toEqual(['Jax', 'Miss Fortune', 'Gu Feng']);
+    expect(await read('gu feng, clásica y JAX')).toEqual(['Gu Feng', 'Classical', 'Jax']);
+    expect(await read('akali')).toEqual(['Akali K/DA', 'Akali True Damage']);
+    expect(await read('jax patata')).toBe('patata');
+    expect(await read(' , ')).toEqual([]);
+  });
+
   it('filtra por tier y prefiere las que tienen código', async () => {
     const comps: CompList['comps'] = [
       { name: 'sin', tier: 'A', style: null, champions: ['Nadie'], traits: [] },
