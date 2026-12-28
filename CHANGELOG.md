@@ -6,7 +6,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.2.0
 
-- [ ] Composiciones: botón "Otra" en `/compo`, que saque otra con los mismos filtros y sin repetir las últimas.
 - [ ] Composiciones: guardar favoritas para volver a sacarlas.
 - [ ] Mantenimiento: avisar a quien administra el bot si algo se rompe, como YouTube o TFTactics.
 
@@ -33,6 +32,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### ⬡ Composiciones
 
 - `/compo` y `/compo-double` tienen la opción `evitar`, para descartar campeones y rasgos. Con ella, `/compo` enseña hasta tres composiciones para elegir.
+- Botón "Otra" en `/compo` y `/compo-double`: da más con los mismos filtros, sin repetir las ya enseñadas mientras queden otras.
 
 ### ⬡ Música
 

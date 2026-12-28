@@ -45,6 +45,8 @@ export interface CompFilter {
   item?: string;
   /** Campeones que no puede llevar y rasgos que no puede tener activos, como los da `readAvoid`. */
   avoid?: string[];
+  /** Nombres de las composiciones ya enseñadas, de la más antigua a la última. Solo se repiten si no quedan otras. */
+  seen?: string[];
 }
 
 /** "Slow Roll (6)", "reroll 6" y "reroll6" son la misma clave. */
@@ -65,6 +67,8 @@ export interface CompPair {
   second: PickedComp;
   /** Campeones que están en las dos. */
   shared: string[];
+  /** Cuántas parejas hay así. */
+  total: number;
 }
 
 function namesOf(comp: Comp): string[] {
@@ -106,7 +110,10 @@ export class CompSource {
   /** Varias composiciones distintas al azar, y cuántas hay en total que cumplan el filtro. */
   async pickSome(count: number, filter: CompFilter = {}, random = Math.random): Promise<{ picked: PickedComp[]; total: number }> {
     const { matching } = await this.candidates(filter);
-    const left = [...matching];
+    const { seen = [] } = filter;
+    const without = (names: string[]) => matching.filter(({ name }) => !names.includes(name));
+    // Si ya han salido todas, al menos que no sean las últimas.
+    const left = [without(seen), without(seen.slice(-count)), [...matching]].find((comps) => comps.length > 0) ?? [];
     const picked: PickedComp[] = [];
     while (picked.length < count && left.length > 0) picked.push(...left.splice(Math.floor(random() * left.length), 1));
     return { picked, total: matching.length };
@@ -119,11 +126,13 @@ export class CompSource {
    */
   async pickPair(filter: CompFilter = {}, random = Math.random): Promise<CompPair | null> {
     const { all, matching } = await this.candidates(filter);
-    let best: CompPair[] = [];
+    let best: Omit<CompPair, 'total'>[] = [];
     let least = Infinity;
     for (const first of matching) {
       for (const second of all) {
-        if (first === second || !first.style || first.style !== second.style) continue;
+        // Si las dos cumplen la búsqueda, la pareja saldría dos veces.
+        const repeated = matching.includes(second) && all.indexOf(second) < all.indexOf(first);
+        if (first === second || repeated || !first.style || first.style !== second.style) continue;
         const shared = first.champions.filter((champion) => second.champions.includes(champion));
         if (shared.length < least) {
           least = shared.length;
@@ -132,7 +141,14 @@ export class CompSource {
         if (shared.length === least) best.push({ first, second, shared });
       }
     }
-    return best[Math.floor(random() * best.length)] ?? null;
+    const { seen = [] } = filter;
+    const known = (names: string[]) => best.map(({ first, second }) => [first, second].filter(({ name }) => names.includes(name)).length);
+    // La que tenga menos ya enseñadas; si todas lo están, menos de la última pareja.
+    let counts = known(seen);
+    if (Math.min(...counts) === 2) counts = known(seen.slice(-2));
+    const fresh = best.filter((_pair, i) => counts[i] === Math.min(...counts));
+    const pair = fresh[Math.floor(random() * fresh.length)];
+    return pair ? { ...pair, total: best.length } : null;
   }
 
   /**

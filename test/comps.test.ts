@@ -270,6 +270,20 @@ describe('CompSource', () => {
     expect(await source().pick({ search: '???' })).toBeNull();
   });
 
+  it('no repite las ya enseñadas mientras queden otras, y después no da las últimas', async () => {
+    const comps = ['a', 'b', 'c'].map((name) => ({ ...list(name).comps[0]!, style: 'Fast 8', champions: [name] }));
+    fetchComps.mockResolvedValue({ ...list(''), comps });
+    const names = async (count: number, seen: string[]) => (await source().pickSome(count, { seen }, () => 0)).picked.map(({ name }) => name);
+    expect(await names(1, ['a', 'c'])).toEqual(['b']);
+    expect(await names(2, ['a'])).toEqual(['b', 'c']);
+    expect(await names(1, ['b', 'c', 'a'])).toEqual(['b']);
+    expect(await names(3, ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+    const pair = async (seen: string[], random = 0) => { const { first, second, total } = (await source().pickPair({ seen }, () => random))!; return `${first.name}${second.name}${total}`; };
+    expect(await pair([])).toBe('ab3');
+    expect(await pair(['a', 'b'])).toBe('ac3');
+    expect(await pair(['a', 'c', 'a', 'b'], 0.99)).toBe('bc3');
+  });
+
   it('lee lo que se evita con o sin comas', async () => {
     const translations = { es: { items: {}, traits: { classical: 'Clásica' } } };
     fetchComps.mockResolvedValue({ ...list('una'), names: ['Jax', 'Miss Fortune', 'Gu Feng', 'Akali K/DA', 'Akali True Damage', 'Classical'], translations });

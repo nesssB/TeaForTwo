@@ -76,7 +76,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/canalmusica elegir` | La música solo funciona en ese canal de texto (requiere Gestionar servidor) |
 | `/canalmusica quitar` | La música funciona en todos los canales, como al principio |
 
-`/compo` y `/compo-double` tienen estas opciones, que se pueden combinar: `tier` (S o A), `estilo` (`fast 8`, `reroll6`), `buscar` (un campeón o un rasgo), `objeto` y `evitar` (campeones o rasgos que no quieres, como `jax, pentakill, gu feng`). Con `evitar`, `/compo` enseña hasta tres para elegir. En `/compo-double`, el tier, el estilo y `evitar` valen para las dos composiciones; lo demás, para una al menos.
+`/compo` y `/compo-double` tienen estas opciones, que se pueden combinar: `tier` (S o A), `estilo` (`fast 8`, `reroll6`), `buscar` (un campeón o un rasgo), `objeto` y `evitar` (campeones o rasgos que no quieres, como `jax, pentakill, gu feng`). Con `evitar`, `/compo` enseña hasta tres para elegir. El botón "Otra" da más con las mismas opciones, sin repetir las ya enseñadas mientras queden otras. Puede pulsarlo cualquiera; deja de valer al reiniciar el bot. En `/compo-double`, el tier, el estilo y `evitar` valen para las dos composiciones; lo demás, para una al menos.
 
 Los errores y avisos solo los ve quien usó el comando. Los comandos se registran solos al arrancar el bot; si no salen al escribir `/`, reinicia Discord.
 
