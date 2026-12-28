@@ -86,10 +86,10 @@ const searchComps: CompSearch = async ({ comps, locale, t }, filter) => {
 
 const searchPair: CompSearch = async ({ comps, locale, t }, filter) => {
   const { first, second, shared, total } = await find(comps, filter, (wanted) => comps.pickPair(wanted));
-  const style = first.style ?? '';
+  const styles = { first: first.style ?? '', second: second.style ?? '' };
   return {
     message: {
-      content: shared.length > 0 ? t('comp.pairShared', { style, champions: shared.join(', ') }) : t('comp.pair', { style }),
+      content: shared.length > 0 ? t('comp.pairShared', { ...styles, champions: shared.join(', ') }) : t('comp.pair', styles),
       embeds: [first, second].map((comp, i) => compEmbed(t, locale, comp).setAuthor({ name: t('comp.player', { number: i + 1 }) })),
     },
     shown: [first.name, second.name],

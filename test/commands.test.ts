@@ -170,7 +170,7 @@ describe('comandos', () => {
   });
 
   it('/compo evitar da varias sin esos campeones ni rasgos', async () => {
-    const comps = ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu'].map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: name === 'Vi' ? ['Classical'] : [] }));
+    const comps = ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu'].map((name) => ({ name: `La de ${name}`, tier: 'A', style: name === 'Zac' ? 'Slow Roll (7)' : 'Fast 8', champions: [name], traits: name === 'Vi' ? ['Classical'] : [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu', 'Classical'], translations: { es: { items: {}, traits: { classical: 'Clásica' } } } });
     const { answer, text } = await run('/compo', { evitar: 'jax clásica' });
     expect(answer!.embeds).toHaveLength(3);
@@ -187,21 +187,21 @@ describe('comandos', () => {
   });
 
   it('/compo-double da dos composiciones con sus códigos', async () => {
-    const comps = ['Annie', 'Ashe'].map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: [] }));
+    const comps = ['Annie', 'Ashe'].map((name) => ({ name: `La de ${name}`, tier: 'A', style: name === 'Annie' ? 'Fast 8' : 'Slow Roll (6)', champions: [name], traits: [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
     const { answer, text } = await run('/compo-double');
     expect(answer!.embeds).toHaveLength(2);
-    expect(text).toContain('Dos composiciones Fast 8 para Double Up, sin campeones en común');
+    expect(text).toContain('Una Fast 8 y una Slow Roll (6) para Double Up, sin campeones en común');
     expect(text).toContain('Jugador 1');
     expect(text).toContain('02' + '3f0' + '0'.repeat(27) + 'TFTSet19');
     expect(text).toContain('02' + '3f2' + '0'.repeat(27) + 'TFTSet19');
     expect((await run('/compo-double', { tier: 'S' })).text).toContain('no hay ninguna composición con esos filtros');
   });
 
-  it('/compo-double explica que no hay pareja con el mismo estilo', async () => {
-    const comps = ['Annie', 'Ashe'].map((name) => ({ name, tier: 'A', style: `Para ${name}`, champions: [name], traits: [] }));
+  it('/compo-double explica que no hay pareja', async () => {
+    const comps = ['Annie', 'Ashe'].map((name) => ({ name, tier: 'A', style: 'Fast 8', champions: [name], traits: [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
-    expect((await run('/compo-double', { buscar: 'annie' })).text).toContain('ninguna tiene pareja con el mismo estilo');
+    expect((await run('/compo-double', { buscar: 'annie' })).text).toContain('ninguna tiene pareja: hace falta una Slow Roll');
   });
 
   it('/compo avisa si no hay ninguna lista', async () => {

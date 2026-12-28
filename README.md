@@ -58,7 +58,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | --- | --- |
 | `/ayuda` | Muestra la lista de comandos |
 | `/compo` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
-| `/compo-double` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten |
+| `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
@@ -76,7 +76,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/canalmusica elegir` | La música solo funciona en ese canal de texto (requiere Gestionar servidor) |
 | `/canalmusica quitar` | La música funciona en todos los canales, como al principio |
 
-`/compo` y `/compo-double` tienen estas opciones, que se pueden combinar: `tier` (S o A), `estilo` (`fast 8`, `reroll6`), `buscar` (un campeón o un rasgo), `objeto` y `evitar` (campeones o rasgos que no quieres, como `jax, pentakill, gu feng`). Con `evitar`, `/compo` enseña hasta tres para elegir. El botón "Otra" da más con las mismas opciones, sin repetir las ya enseñadas mientras queden otras. Puede pulsarlo cualquiera; deja de valer al reiniciar el bot. En `/compo-double`, el tier, el estilo y `evitar` valen para las dos composiciones; lo demás, para una al menos.
+`/compo` y `/compo-double` tienen estas opciones, que se pueden combinar: `tier` (S o A), `estilo` (`fast 8`, `reroll6`), `buscar` (un campeón o un rasgo), `objeto` y `evitar` (campeones o rasgos que no quieres, como `jax, pentakill, gu feng`). Con `evitar`, `/compo` enseña hasta tres para elegir. El botón "Otra" da más con las mismas opciones, sin repetir las ya enseñadas mientras queden otras. Puede pulsarlo cualquiera; deja de valer al reiniciar el bot. En `/compo-double`, el tier y `evitar` valen para las dos composiciones; lo demás, para una al menos.
 
 Los errores y avisos solo los ve quien usó el comando. Los comandos se registran solos al arrancar el bot; si no salen al escribir `/`, reinicia Discord.
 

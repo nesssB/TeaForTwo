@@ -54,6 +54,10 @@ function styleKey(style: string): string {
   return nameKey(style).replace(/^(slow|re)?roll/, 'reroll').replace('estandar', 'standard');
 }
 
+function isSlowRoll(style: string): boolean {
+  return styleKey(style).startsWith('reroll');
+}
+
 function hasStyle(comp: Comp, style: string): boolean {
   const key = comp.style && styleKey(comp.style);
   const wanted = styleKey(style);
@@ -120,11 +124,11 @@ export class CompSource {
   }
 
   /**
-   * Dos composiciones al azar que se juegan igual ("Fast 8" las dos) y no comparten campeones. Si no hubiera
-   * ninguna pareja así, da una de las que menos comparten, siempre con el mismo estilo.
-   * El tier, el estilo y lo que se evita valen para las dos y la búsqueda, para una al menos.
+   * Dos composiciones al azar, una Slow Roll y otra que no ("Fast 8", "Fast 9"...), que no comparten campeones.
+   * Si no hubiera ninguna pareja así, da una de las que menos comparten.
+   * El tier y lo que se evita valen para las dos; el estilo y la búsqueda, para una al menos.
    */
-  async pickPair(filter: CompFilter = {}, random = Math.random): Promise<CompPair | null> {
+  async pickPair({ style, ...filter }: CompFilter = {}, random = Math.random): Promise<CompPair | null> {
     const { all, matching } = await this.candidates(filter);
     let best: Omit<CompPair, 'total'>[] = [];
     let least = Infinity;
@@ -132,7 +136,8 @@ export class CompSource {
       for (const second of all) {
         // Si las dos cumplen la búsqueda, la pareja saldría dos veces.
         const repeated = matching.includes(second) && all.indexOf(second) < all.indexOf(first);
-        if (first === second || repeated || !first.style || first.style !== second.style) continue;
+        if (repeated || !first.style || !second.style || isSlowRoll(first.style) === isSlowRoll(second.style)) continue;
+        if (style && !hasStyle(first, style) && !hasStyle(second, style)) continue;
         const shared = first.champions.filter((champion) => second.champions.includes(champion));
         if (shared.length < least) {
           least = shared.length;

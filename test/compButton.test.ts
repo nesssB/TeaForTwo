@@ -23,7 +23,7 @@ beforeEach(() => {
   store = new Store(':memory:');
   list = {
     patch: '19.2',
-    comps: champions.map((name, i) => ({ name, tier: i < 2 ? 'S' : 'A', style: 'Fast 8', champions: [name], traits: [] })),
+    comps: champions.map((name, i) => ({ name, tier: i < 2 ? 'S' : 'A', style: i % 2 ? 'Slow Roll (6)' : 'Fast 8', champions: [name], traits: [] })),
     names: champions,
     translations: {},
   };

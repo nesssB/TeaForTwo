@@ -207,6 +207,7 @@ describe('CompSource', () => {
 
   describe('parejas', () => {
     const comp = (name: string, tier: 'S' | 'A', ...champions: string[]) => ({ name, tier, style: 'Fast 8', champions, traits: [] });
+    const slow = (name: string, tier: 'S' | 'A', ...champions: string[]) => ({ ...comp(name, tier, ...champions), style: 'Slow Roll (6)' });
     const names = ['Annie', 'Ashe', 'Zac', 'Vi', 'Lulu'];
     const pairs = async (comps: CompList['comps'], filter = {}) => {
       store = new Store(':memory:');
@@ -220,24 +221,25 @@ describe('CompSource', () => {
     };
 
     it('nunca comparten campeones si se puede evitar', async () => {
-      const comps = [comp('a', 'S', 'Annie', 'Ashe'), comp('b', 'A', 'Ashe', 'Zac'), comp('c', 'A', 'Vi'), comp('d', 'S', 'Annie', 'Vi')];
-      expect(await pairs(comps)).toEqual(['a+c', 'b+c', 'b+d']);
-      expect(await pairs(comps, { search: 'zac' })).toEqual(['b+c', 'b+d']);
-      expect(await pairs(comps, { tier: 'S' })).toEqual(['a+dAnnie']);
+      const comps = [comp('a', 'S', 'Annie', 'Ashe'), slow('b', 'A', 'Ashe', 'Zac'), slow('c', 'A', 'Vi'), comp('d', 'A', 'Annie', 'Lulu'), slow('e', 'S', 'Annie')];
+      expect(await pairs(comps)).toEqual(['a+c', 'b+d', 'c+d']);
+      expect(await pairs(comps, { search: 'zac' })).toEqual(['b+d']);
+      expect(await pairs(comps, { tier: 'S' })).toEqual(['a+eAnnie']);
     });
 
-    it('siempre tienen el mismo estilo, aunque compartan algún campeón', async () => {
-      const slow = (six: ReturnType<typeof comp>) => ({ ...six, style: 'Slow Roll (6)' });
-      const comps = [comp('a', 'S', 'Annie', 'Ashe'), comp('b', 'A', 'Annie', 'Zac'), slow(comp('c', 'S', 'Vi')), slow(comp('d', 'A', 'Lulu'))];
-      expect(await pairs(comps)).toEqual(['c+d']);
-      expect(await pairs(comps, { search: 'ashe' })).toEqual(['a+bAnnie']);
-      expect(await pairs(comps, { tier: 'S' })).toEqual([]);
-      const unknown = comps.map((one) => ({ ...one, style: null }));
-      expect(await pairs(unknown)).toEqual([]);
+    it('siempre son una Slow Roll y otra que no, aunque compartan algún campeón', async () => {
+      const comps = [comp('a', 'S', 'Annie'), { ...comp('b', 'S', 'Annie', 'Vi'), style: 'Standard' }, slow('c', 'S', 'Annie', 'Vi', 'Zac'), { ...slow('d', 'A', 'Annie', 'Ashe'), style: 'Slow Roll (7)' }];
+      expect(await pairs(comps)).toEqual(['a+cAnnie', 'a+dAnnie', 'b+dAnnie']);
+      // El estilo vale para una de las dos.
+      expect(await pairs(comps, { style: 'fast 8' })).toEqual(['a+cAnnie', 'a+dAnnie']);
+      expect(await pairs(comps, { style: 'reroll7' })).toEqual(['a+dAnnie', 'b+dAnnie']);
+      expect(await pairs(comps, { style: 'fast 8', search: 'zac' })).toEqual(['a+cAnnie']);
+      expect(await pairs(comps.slice(0, 2))).toEqual([]);
+      expect(await pairs(comps.map((one) => ({ ...one, style: null })))).toEqual([]);
     });
 
     it('da la que menos comparte si no hay otra, y nada si solo hay una', async () => {
-      const comps = [comp('a', 'S', 'Annie', 'Ashe', 'Zac'), comp('b', 'S', 'Annie', 'Ashe', 'Vi'), comp('c', 'S', 'Zac', 'Vi', 'Lulu')];
+      const comps = [comp('a', 'S', 'Annie', 'Ashe', 'Zac'), comp('b', 'S', 'Annie', 'Ashe', 'Vi'), slow('c', 'S', 'Zac', 'Vi', 'Lulu')];
       expect(await pairs(comps)).toEqual(['a+cZac', 'b+cVi']);
       expect(await pairs(comps.slice(0, 1))).toEqual([]);
     });
@@ -271,17 +273,17 @@ describe('CompSource', () => {
   });
 
   it('no repite las ya enseñadas mientras queden otras, y después no da las últimas', async () => {
-    const comps = ['a', 'b', 'c'].map((name) => ({ ...list(name).comps[0]!, style: 'Fast 8', champions: [name] }));
+    const comps = ['a', 'b', 'c', 'd'].map((name) => ({ ...list(name).comps[0]!, style: name < 'c' ? 'Fast 8' : 'Slow Roll (6)', champions: [name] }));
     fetchComps.mockResolvedValue({ ...list(''), comps });
     const names = async (count: number, seen: string[]) => (await source().pickSome(count, { seen }, () => 0)).picked.map(({ name }) => name);
-    expect(await names(1, ['a', 'c'])).toEqual(['b']);
+    expect(await names(1, ['a', 'c', 'd'])).toEqual(['b']);
     expect(await names(2, ['a'])).toEqual(['b', 'c']);
-    expect(await names(1, ['b', 'c', 'a'])).toEqual(['b']);
-    expect(await names(3, ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+    expect(await names(1, ['b', 'c', 'd', 'a'])).toEqual(['b']);
+    expect(await names(4, ['a', 'b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd']);
     const pair = async (seen: string[], random = 0) => { const { first, second, total } = (await source().pickPair({ seen }, () => random))!; return `${first.name}${second.name}${total}`; };
-    expect(await pair([])).toBe('ab3');
-    expect(await pair(['a', 'b'])).toBe('ac3');
-    expect(await pair(['a', 'c', 'a', 'b'], 0.99)).toBe('bc3');
+    expect(await pair([])).toBe('ac4');
+    expect(await pair(['a', 'c'])).toBe('bd4');
+    expect(await pair(['b', 'd', 'a', 'c'])).toBe('bd4');
   });
 
   it('lee lo que se evita con o sin comas', async () => {
