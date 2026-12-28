@@ -5,13 +5,12 @@ import type { Command } from './types.js';
 
 export const helpCommand: Command = {
   name: 'ayuda',
-  aliases: ['help'],
   help: 'help.ayuda',
-  async run({ message, settings, t }) {
+  async run({ prefix, reply, t }) {
     const list = (section: 'general' | 'music' | 'admin') =>
       commands
         .filter((command) => (command.admin ? 'admin' : (command.group ?? 'general')) === section)
-        .map((command) => `\`${usageOf(command, settings.prefix, t)}\` ${t(command.help)}`)
+        .map((command) => `\`${usageOf(command, prefix, t)}\` ${t(command.help)}`)
         .join('\n');
     const embed = new EmbedBuilder()
       .setColor(COLORS.primary)
@@ -22,6 +21,6 @@ export const helpCommand: Command = {
         { name: t('help.admin'), value: list('admin') },
       )
       .setFooter({ text: t('help.legal') });
-    await message.reply({ embeds: [embed] });
+    await reply({ embeds: [embed] });
   },
 };

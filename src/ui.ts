@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
-import type { TrackInfo } from 'lavalink-client';
+import type { RepeatMode, TrackInfo } from 'lavalink-client';
 import type { Translate } from './i18n/index.js';
 import type { Build, PickedComp } from './tft/comps.js';
 import type { Patch } from './tft/patch.js';
@@ -61,9 +61,17 @@ export function formatDuration(ms: number): string {
   return parts.map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0'))).join(':');
 }
 
-export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle', stop: 'music:stop' };
+export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle', repeat: 'music:repeat', stop: 'music:stop' };
 
-export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boolean; canShuffle: boolean }): ActionRowBuilder<ButtonBuilder> {
+export function repeatLabel(t: Translate, mode: RepeatMode): string | undefined {
+  if (mode === 'off') return undefined;
+  return t(mode === 'track' ? 'music.repeatingTrack' : 'music.repeatingQueue');
+}
+
+export function musicButtons(
+  t: Translate,
+  { paused, canShuffle, repeat }: { paused: boolean; canShuffle: boolean; repeat: RepeatMode },
+): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(MUSIC_BUTTONS.toggle)
@@ -77,6 +85,11 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
       .setLabel(t('music.shuffle'))
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(!canShuffle),
+    new ButtonBuilder()
+      .setCustomId(MUSIC_BUTTONS.repeat)
+      .setEmoji(repeat === 'track' ? '🔂' : '🔁')
+      .setLabel(t('music.repeat'))
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(MUSIC_BUTTONS.stop).setEmoji('⏹️').setLabel(t('music.stop')).setStyle(ButtonStyle.Primary),
   );
 }
@@ -84,14 +97,14 @@ export function musicButtons(t: Translate, { paused, canShuffle }: { paused: boo
 const QUEUE_SHOWN = 10;
 
 /** La canción que suena y las siguientes, hasta diez. */
-export function queueEmbed(t: Translate, current: Partial<TrackInfo>, next: Partial<TrackInfo>[]): EmbedBuilder {
+export function queueEmbed(t: Translate, current: Partial<TrackInfo>, next: Partial<TrackInfo>[], repeat: RepeatMode): EmbedBuilder {
   const line = (track: Partial<TrackInfo>) => `${shortTitle(track.title ?? '?')} · ${trackLength(t, track)}`;
   const lines = next.slice(0, QUEUE_SHOWN).map((track, i) => `${i + 1}. ${line(track)}`);
   if (lines.length === 0) lines.push(t('music.nextNone'));
   if (next.length > QUEUE_SHOWN) lines.push(t('music.queueMore', { count: next.length - QUEUE_SHOWN }));
   return new EmbedBuilder()
     .setColor(COLORS.primary)
-    .setTitle(t('music.queueTitle'))
+    .setTitle([t('music.queueTitle'), repeatLabel(t, repeat)].filter(Boolean).join(' · '))
     .setDescription(`**${t('music.nowPlaying')}:** ${line(current)}\n\n${lines.join('\n')}`);
 }
 
@@ -99,10 +112,14 @@ function trackLength(t: Translate, track: Partial<TrackInfo>): string {
   return track.isStream ? t('music.live') : formatDuration(track.duration ?? 0);
 }
 
-export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = false, radio = false }: { next?: string; paused?: boolean; radio?: boolean } = {}): EmbedBuilder {
+export function trackEmbed(
+  t: Translate,
+  track: TrackInfo,
+  { next, paused = false, labels = [] }: { next?: string; paused?: boolean; labels?: string[] } = {},
+): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.primary)
-    .setAuthor({ name: `${t(paused ? 'music.paused' : 'music.nowPlaying')}${radio ? ` · ${t('music.radio')}` : ''}` })
+    .setAuthor({ name: [t(paused ? 'music.paused' : 'music.nowPlaying'), ...labels].join(' · ').slice(0, 256) })
     .setTitle(shortTitle(track.title))
     .addFields({ name: t('music.next'), value: next ? shortTitle(next) : t('music.nextNone') })
     .setFooter({ text: `${track.author} · ${trackLength(t, track)}`.slice(0, 2048) });

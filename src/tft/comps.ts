@@ -53,7 +53,7 @@ function styleKey(style: string): string {
 function hasStyle(comp: Comp, style: string): boolean {
   const key = comp.style && styleKey(comp.style);
   const wanted = styleKey(style);
-  return Boolean(key) && (key === wanted || (!/\d/.test(wanted) && key!.startsWith(wanted)));
+  return Boolean(key && wanted) && (key === wanted || (!/\d/.test(wanted) && key!.startsWith(wanted)));
 }
 
 export type PickedComp = Comp & Pick<CompList, 'patch' | 'translations'> & { code: string | null };

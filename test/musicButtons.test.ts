@@ -7,8 +7,9 @@ import { NowPlayingCards } from '../src/music/cards.js';
 import type { Music } from '../src/music/music.js';
 import { MUSIC_BUTTONS, musicButtons, shortTitle, trackEmbed } from '../src/ui.js';
 
-const player = { voiceChannelId: 'v', paused: false, queue: { current: {}, tracks: [{}, {}] }, skip: vi.fn(), pause: vi.fn(), resume: vi.fn(), destroy: vi.fn() };
+const player = { voiceChannelId: 'v', paused: false, repeatMode: 'off', queue: { current: {}, tracks: [{}, {}] }, skip: vi.fn(), pause: vi.fn(), resume: vi.fn(), destroy: vi.fn() };
 const shuffle = vi.fn();
+const repeat = vi.fn(async (_player: unknown, mode: string) => void (player.repeatMode = mode));
 const edit = vi.fn();
 let cards: NowPlayingCards;
 
@@ -40,7 +41,7 @@ async function press(customId: string, { voice = 'v', messageId = 'card' } = {})
     reply: vi.fn().mockResolvedValue(undefined),
     followUp: vi.fn().mockResolvedValue(undefined),
   };
-  const music = { cards, player: () => player, shuffle } as unknown as Music;
+  const music = { cards, player: () => player, shuffle, repeat } as unknown as Music;
   await handleMusicButton(interaction as unknown as Interaction, { store: new Store(':memory:'), music });
   return interaction;
 }
@@ -60,6 +61,13 @@ it('mezcla la cola, o avisa si no hay bastantes canciones', async () => {
   player.queue.tracks = [{}];
   expect((await press(MUSIC_BUTTONS.shuffle)).reply).toHaveBeenCalledWith({ content: expect.stringContaining('al menos dos'), flags: 64 });
   expect(shuffle).toHaveBeenCalledOnce();
+});
+
+it('repetir va pasando por la canción, la cola y nada', async () => {
+  for (const mode of ['track', 'queue', 'off']) {
+    await press(MUSIC_BUTTONS.repeat);
+    expect(player.repeatMode).toBe(mode);
+  }
 });
 
 it('dos pulsaciones seguidas en saltar solo saltan una canción', async () => {
@@ -110,8 +118,9 @@ it('la tarjeta enseña la siguiente canción y si está en pausa', () => {
   const track = { title: 'Una', author: 'A', duration: 61_000, isStream: false } as Parameters<typeof trackEmbed>[1];
   expect(trackEmbed(t, track, { next: 'Otra' }).toJSON()).toMatchObject({ author: { name: 'Suena ahora' }, fields: [{ value: 'Otra' }] });
   expect(trackEmbed(t, track, { paused: true }).toJSON()).toMatchObject({ author: { name: 'En pausa' }, fields: [{ value: 'No hay más canciones' }] });
-  const buttons = musicButtons(t, { paused: true, canShuffle: false }).toJSON().components;
-  expect(buttons).toMatchObject([{ label: 'Seguir' }, { label: 'Saltar' }, { label: 'Mezclar', disabled: true }, { label: 'Parar' }]);
+  const buttons = musicButtons(t, { paused: true, canShuffle: false, repeat: 'track' }).toJSON().components;
+  expect(buttons).toMatchObject([{ label: 'Seguir' }, { label: 'Saltar' }, { label: 'Mezclar', disabled: true }, { label: 'Repetir', emoji: { name: '🔂' } }, { label: 'Parar' }]);
+  expect(trackEmbed(t, track, { labels: ['Radio', 'Repitiendo la cola'] }).toJSON().author?.name).toBe('Suena ahora · Radio · Repitiendo la cola');
 });
 
 it('un título no puede colar un enlace disfrazado', () => {

@@ -4,6 +4,9 @@ import { MUSIC_BUTTONS } from '../ui.js';
 import { activePlayer, shuffleQueue } from './music.js';
 import { type Services, UserError } from './types.js';
 
+/** Cada pulsación en Repetir pasa al siguiente: la canción, la cola y nada. */
+const NEXT_REPEAT = { off: 'track', track: 'queue', queue: 'off' } as const;
+
 /** Botones de la tarjeta "Suena ahora". Siguen las mismas reglas que los comandos. */
 export async function handleMusicButton(interaction: Interaction, { store, music }: Pick<Services, 'store' | 'music'>): Promise<void> {
   if (!interaction.isButton() || !interaction.inCachedGuild()) return;
@@ -31,6 +34,9 @@ export async function handleMusicButton(interaction: Interaction, { store, music
     } else if (customId === MUSIC_BUTTONS.shuffle) {
       const count = await shuffleQueue(music, player);
       await interaction.reply({ content: t('music.shuffled', { count }), flags: MessageFlags.Ephemeral });
+    } else if (customId === MUSIC_BUTTONS.repeat) {
+      await interaction.deferUpdate();
+      await music.repeat(player, NEXT_REPEAT[player.repeatMode]);
     } else {
       await interaction.deferUpdate();
       await (player.paused ? player.resume() : player.pause());

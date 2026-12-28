@@ -1,11 +1,11 @@
 import { type Client, Events, type MessageCreateOptions, PermissionFlagsBits, type SendableChannels, type VoiceBasedChannel } from 'discord.js';
-import { LavalinkManager, type Player, type SearchResult, type Track, type UnresolvedTrack } from 'lavalink-client';
+import { LavalinkManager, type Player, type RepeatMode, type SearchResult, type Track, type UnresolvedTrack } from 'lavalink-client';
 import type { Config } from '../config.js';
 import type { Store } from '../db/store.js';
 import { translator } from '../i18n/index.js';
-import { musicButtons, shortTitle, trackEmbed } from '../ui.js';
+import { musicButtons, repeatLabel, shortTitle, trackEmbed } from '../ui.js';
 import { NowPlayingCards } from './cards.js';
-import { isFromRadio, type Radio, remember, similarTracks } from './radio.js';
+import { artistTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks } from './radio.js';
 
 const LEAVE_AFTER_MS = 120_000;
 /** Canciones que puede pedir la gente; las de la radio no cuentan. */
@@ -17,6 +17,10 @@ export class Music {
   private readonly manager: LavalinkManager;
   /** Reproductores que siguen con canciones parecidas al acabarse la cola. */
   private readonly radios = new WeakMap<Player, Radio>();
+  /** Reproductores que repiten la cola y acaban de fallar: la canción que falla no vuelve a entrar. */
+  private readonly failing = new WeakSet<Player>();
+  /** Última canción con tarjeta, para no publicar otra cada vez que se repite. */
+  private readonly shown = new WeakMap<Player, Track | UnresolvedTrack>();
   private readonly aloneTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
@@ -44,17 +48,27 @@ export class Music {
       this.clearAloneTimer(player.guildId);
       this.cards.retire(player.guildId);
     });
-    this.manager.on('queueEnd', (player) => this.cards.retire(player.guildId));
+    this.manager.on('queueEnd', (player) => {
+      this.failing.delete(player);
+      player.repeatMode = 'off';
+      this.cards.retire(player.guildId);
+    });
+    this.manager.on('trackEnd', (player) => {
+      if (this.failing.delete(player)) player.repeatMode = 'queue';
+    });
     this.manager.on('playerPaused', (player) => this.refreshCard(player));
     this.manager.on('playerResumed', (player) => this.refreshCard(player));
     this.manager.on('trackStart', (player, track) => {
-      this.showCard(player);
+      if (!track || this.shown.get(player) !== track || !this.cards.has(player.guildId)) this.showCard(player);
+      if (!track) return;
+      this.shown.set(player, track);
       const radio = this.radios.get(player);
-      if (!radio || !track) return;
-      remember(radio, track);
-      if (player.queue.tracks.length === 0) void this.extendRadio(player, radio, track);
+      if (radio) remember(radio, track);
+      this.keepRadioGoing(player);
     });
+    this.manager.on('trackStuck', (player) => this.dropFromRepeat(player));
     this.manager.on('trackError', (player, track, payload) => {
+      this.dropFromRepeat(player);
       console.error('Error al reproducir:', payload.exception);
       const t = translator(this.store.guild(player.guildId).locale);
       this.say(player, { content: t('music.trackFailed', { title: shortTitle(track?.info.title ?? '?') }) });
@@ -86,9 +100,9 @@ export class Music {
 
   /**
    * Busca y encola lo que quepa. Devuelve el resultado, con solo las canciones encoladas, o null si no había nada.
-   * Con `radio`, al acabarse la cola sigue con canciones parecidas.
+   * Al acabarse la cola, 'similar' sigue con canciones parecidas y 'artist', solo con las del artista que se busca.
    */
-  async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, radio = false): Promise<SearchResult | null> {
+  async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, radio?: 'similar' | 'artist'): Promise<(SearchResult & { artist?: string }) | null> {
     const player =
       this.player(voice.guild.id) ??
       this.manager.createPlayer({
@@ -102,7 +116,9 @@ export class Music {
     try {
       const result = (await player.search({ query }, { id: userId })) as SearchResult;
       if (result.loadType === 'error') throw new Error(result.exception?.message ?? 'Lavalink no pudo cargar la canción');
-      if (result.tracks.length === 0) {
+      const artist = radio === 'artist' ? findArtist(query, result.tracks) : undefined;
+      const found = artist ? result.tracks.filter((track) => isSongBy(artist, track)) : result.tracks;
+      if (found.length === 0 || artist === null) {
         if (idle()) await player.destroy();
         return null;
       }
@@ -111,17 +127,20 @@ export class Music {
       if (radio) {
         // Una radio nueva sustituye a las recomendaciones de la anterior.
         tracks.splice(0, tracks.length, ...tracks.filter((track) => !isFromRadio(track)));
-        this.radios.set(player, { played: this.radios.get(player)?.played ?? new Set(), loading: false });
+        this.radios.set(player, { played: this.radios.get(player)?.played ?? new Set(), loading: false, artist });
+        // Si algo se repitiera, la radio no llegaría a sonar.
+        this.failing.delete(player);
+        player.repeatMode = 'off';
       }
       // Lo que pide la gente va antes que lo que recomienda la radio.
       const firstFromRadio = tracks.findIndex(isFromRadio);
-      const added = result.tracks.slice(0, result.loadType === 'playlist' ? this.room(player.guildId) : 1);
+      const added = found.slice(0, result.loadType === 'playlist' && !artist ? this.room(player.guildId) : 1);
       await player.queue.add(added, firstFromRadio < 0 ? undefined : firstFromRadio);
       // paused: false, porque la pausa sobrevive a una canción que falla.
       if (!player.queue.current) await player.play({ paused: false });
       // La canción que viene después puede ser nueva.
       else this.refreshCard(player);
-      return { ...result, tracks: added };
+      return { ...result, tracks: added, artist: artist?.name };
     } catch (error) {
       if (idle()) await player.destroy().catch(console.error);
       throw error;
@@ -133,6 +152,27 @@ export class Music {
     const count = await player.queue.shuffle();
     this.refreshCard(player);
     return count;
+  }
+
+  /** Quita de la cola la canción de esa posición, desde 1, y la devuelve; null si no la hay. */
+  async remove(player: Player, position: number): Promise<Track | UnresolvedTrack | null> {
+    const track = player.queue.tracks[position - 1];
+    if (!track) return null;
+    await player.queue.splice(position - 1, 1);
+    const radio = this.radios.get(player);
+    // Que la radio no la vuelva a poner ni se quede sin canciones.
+    if (radio) remember(radio, track);
+    this.keepRadioGoing(player);
+    this.refreshCard(player);
+    return track;
+  }
+
+  /** Repite la canción que suena, toda la cola o nada. */
+  async repeat(player: Player, mode: RepeatMode): Promise<void> {
+    this.failing.delete(player);
+    await player.setRepeatMode(mode);
+    this.keepRadioGoing(player);
+    this.refreshCard(player);
   }
 
   /** Si hay música sonando, lleva su tarjeta y sus avisos a otro canal de texto. */
@@ -148,16 +188,31 @@ export class Music {
     await this.cards.flush();
   }
 
+  /** Mientras se repite la cola, una canción que falla no vuelve a entrar en ella: fallaría sin parar. */
+  private dropFromRepeat(player: Player): void {
+    if (player.repeatMode !== 'queue') return;
+    this.failing.add(player);
+    player.repeatMode = 'off';
+  }
+
+  /** Si la radio se queda sin canciones, busca más. Al repetir la cola no hacen falta. */
+  private keepRadioGoing(player: Player): void {
+    const radio = this.radios.get(player);
+    const { current, tracks } = player.queue;
+    if (radio && current && tracks.length === 0 && player.repeatMode !== 'queue') void this.extendRadio(player, radio, current);
+  }
+
   private async extendRadio(player: Player, radio: Radio, track: Track | UnresolvedTrack): Promise<void> {
     if (radio.loading) return;
     radio.loading = true;
-    const similar = await similarTracks(player, track, radio.played).catch((error) => {
+    const search = radio.artist ? artistTracks(player, radio.artist, radio.played) : similarTracks(player, track, radio.played);
+    const similar = await search.catch((error) => {
       console.error('No se pudieron buscar canciones parecidas:', error);
       return [];
     });
     radio.loading = false;
-    // Mientras buscaba pueden haber quitado la música o puesto otra radio.
-    if (this.player(player.guildId) !== player || this.radios.get(player) !== radio) return;
+    // Mientras buscaba pueden haber quitado la música o puesto otra radio, o a repetir la cola.
+    if (this.player(player.guildId) !== player || this.radios.get(player) !== radio || player.repeatMode === 'queue') return;
     if (similar.length === 0) {
       this.radios.delete(player);
       this.say(player, { content: translator(this.store.guild(player.guildId).locale)('music.radioEnd') });
@@ -172,11 +227,19 @@ export class Music {
   private card(player: Player) {
     const current = player.queue.current;
     if (!current) return null;
-    const { paused } = player;
+    const { paused, repeatMode } = player;
     const t = translator(this.store.guild(player.guildId).locale);
     const { tracks } = player.queue;
-    const next = tracks[0]?.info.title;
-    return { embeds: [trackEmbed(t, current.info, { next, paused, radio: this.radios.has(player) })], components: [musicButtons(t, { paused, canShuffle: tracks.length > 1 })] };
+    const next = repeatMode === 'track' ? current : (tracks[0] ?? (repeatMode === 'queue' ? current : undefined));
+    const radio = this.radios.get(player);
+    const labels = [
+      radio && (radio.artist ? t('music.radioOf', { artist: radio.artist.name }) : t('music.radio')),
+      repeatLabel(t, repeatMode),
+    ].filter((label) => label !== undefined);
+    return {
+      embeds: [trackEmbed(t, current.info, { next: next?.info.title, paused, labels })],
+      components: [musicButtons(t, { paused, canShuffle: tracks.length > 1, repeat: repeatMode })],
+    };
   }
 
   private showCard(player: Player): void {

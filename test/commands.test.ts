@@ -1,8 +1,7 @@
-import { ChannelType, DiscordjsErrorCodes, type Message } from 'discord.js';
+import { ApplicationCommandOptionType, ChannelType, DiscordjsErrorCodes, type Interaction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cooldown } from '../src/commands/cooldown.js';
-import { parseFilter } from '../src/commands/comp.js';
-import { handleMessage, parseCommand } from '../src/commands/index.js';
+import { commandData, commands, handleCommand } from '../src/commands/index.js';
 import { loadConfig } from '../src/config.js';
 import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
@@ -21,6 +20,8 @@ const skip = vi.fn();
 const destroy = vi.fn();
 const shuffle = vi.fn();
 const moveCard = vi.fn();
+const remove = vi.fn();
+const repeat = vi.fn();
 const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn() };
 let paused: boolean;
 let waiting: { info: { title: string; duration: number } }[];
@@ -45,89 +46,102 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-async function run(content: string, { bot = false, guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown() } = {}) {
-  const reply = vi.fn().mockResolvedValue(undefined);
+type Values = Record<string, string | number>;
+
+/** Usa un comando con esas opciones: run('/canalmusica elegir', { canal: '42' }). */
+async function run(
+  command: string,
+  values: Values = {},
+  { guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
+) {
+  const [commandName, subcommand] = command.slice(1).split(' ');
   const send = vi.fn().mockResolvedValue({ id: 'm' });
-  const channel = { id: '42', type: ChannelType.GuildText, isTextBased: () => true, isThread: () => false, permissionsFor: () => ({ has: () => canWrite }), send };
   const voiceChannel = voice ? { id: voice, client: { user: {} }, permissionsFor: () => ({ has: () => canSpeak }) } : null;
   const music = {
     ready: lavalinkReady,
     enqueue,
     shuffle,
     moveCard,
+    remove,
+    repeat,
     room: () => room,
-    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, ...controls, skip, destroy } : undefined),
+    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, repeatMode: 'track', ...controls, skip, destroy } : undefined),
   } as unknown as Music;
-  const message = {
-    content,
-    reply,
-    author: { bot, id: 'u' },
+  const interaction = {
+    commandName,
     guildId: 'g',
     channelId,
-    inGuild: () => guild,
-    member: { permissions: { has: () => admin }, voice: { channel: voiceChannel } },
+    user: { id: 'u' },
     client: { user: {} },
-    guild: { channels: { cache: new Map([['42', channel]]) } },
-  } as unknown as Message;
-  await handleMessage(message, { store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown });
-  return { reply, send, text: JSON.stringify(reply.mock.calls) };
+    member: { voice: { channel: voiceChannel } },
+    memberPermissions: { has: () => admin },
+    isChatInputCommand: () => true,
+    isButton: () => false,
+    inCachedGuild: () => guild,
+    options: {
+      getSubcommand: () => subcommand,
+      getString: (name: string) => values[name] ?? null,
+      getInteger: (name: string) => values[name] ?? null,
+      getChannel: (name: string) => ({ id: values[name], permissionsFor: () => ({ has: () => canWrite }), send }),
+    },
+    deferred: false,
+    replied: false,
+    deferReply: vi.fn(async () => void (interaction.deferred = true)),
+    deleteReply: vi.fn(async () => {}),
+    reply: vi.fn(async (_content: unknown) => void (interaction.replied = true)),
+    editReply: vi.fn(async (_content: unknown) => void (interaction.replied = true)),
+    followUp: vi.fn(async (_content: unknown) => {}),
+  };
+  await handleCommand(interaction as unknown as Interaction, {
+    store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown, prefix,
+  });
+  const answers = [interaction.reply, interaction.editReply, interaction.followUp].flatMap((call) => call.mock.calls.map(([content]) => content));
+  const [answer] = answers as { flags?: number; embeds?: { data: { fields: { value: string }[] } }[] }[];
+  return { interaction, answer, send, text: JSON.stringify(answers), hidden: answer?.flags === 64, count: answers.length };
 }
 
-describe('parseCommand', () => {
-  it('reconoce nombre, alias, mayúsculas y argumentos', () => {
-    expect(parseCommand('.ayuda', '.')?.command.name).toBe('ayuda');
-    expect(parseCommand('.HELP  hola  mundo ', '.')).toMatchObject({ command: { name: 'ayuda' }, args: 'hola  mundo' });
+describe('registro en Discord', () => {
+  const t = translator('es');
+
+  it('todos los comandos cumplen los límites de Discord', () => {
+    // commandData valida nombres, descripciones y opciones.
+    const all = commands.map((command) => commandData(command, 'dev-', t));
+    expect(new Set(all.map(({ name }) => name)).size).toBe(all.length);
+    expect(all.length).toBeLessThanOrEqual(100);
   });
 
-  it.each(['ayuda', '...', '.', '.5', '. ayuda', '.ayudame', '.compo-', '.compo-triple', '.constructor'])('ignora "%s"', (content) => {
-    expect(parseCommand(content, '.')).toBeNull();
+  it('los de administración solo le salen a quien gestiona el servidor', () => {
+    const limited = commands.filter((command) => commandData(command, '', t).default_member_permissions).map(({ name }) => name);
+    expect(limited).toEqual(['canalparches', 'canalmusica']);
   });
-});
 
-it('separa el tier y el campeón en cualquier orden', () => {
-  expect(parseFilter('')).toEqual({});
-  expect(parseFilter('s')).toEqual({ tier: 'S' });
-  expect(parseFilter('Miss  Fortune')).toEqual({ search: 'Miss Fortune' });
-  expect(parseFilter('A miss fortune')).toEqual({ tier: 'A', search: 'miss fortune' });
-  expect(parseFilter('item:filo infinito')).toEqual({ item: 'filo infinito' });
-  expect(parseFilter('S fast 8 Item: filo infinito')).toEqual({ tier: 'S', style: 'fast 8', item: 'filo infinito' });
-  expect(parseFilter('annie item:filo infinito reroll6 a')).toEqual({ tier: 'A', style: 'reroll 6', search: 'annie', item: 'filo infinito' });
-  expect(parseFilter('miss fortune a')).toEqual({ tier: 'A', search: 'miss fortune' });
-});
-
-it.each([
-  ['reroll6', { style: 'reroll 6' }],
-  ['reroll 6', { style: 'reroll 6' }],
-  ['Slow Roll (6)', { style: 'Slow Roll 6' }],
-  ['fast9', { style: 'fast 9' }],
-  ['S fast-8 kayle', { tier: 'S', style: 'fast 8', search: 'kayle' }],
-  ['true damage reroll a', { tier: 'A', style: 'reroll', search: 'true damage' }],
-  ['reroll6 s', { tier: 'S', style: 'reroll 6' }],
-  ['freestyle', { search: 'freestyle' }],
-  ['8-bit', { search: '8-bit' }],
-])('entiende el estilo en "%s"', (args, filter) => {
-  expect(parseFilter(args)).toEqual(filter);
+  it('las opciones que se leen están registradas', () => {
+    const options = commandData(commands.find(({ name }) => name === 'compo')!, '', t).options;
+    expect(options?.map(({ name }) => name)).toEqual(['tier', 'estilo', 'buscar', 'objeto']);
+    expect(options?.every(({ type }) => type === ApplicationCommandOptionType.String)).toBe(true);
+  });
 });
 
 describe('comandos', () => {
-  it('.ayuda lista los comandos con su uso', async () => {
-    const { text } = await run('.ayuda');
-    expect(text).toContain('`.ayuda` Muestra esta ayuda');
-    expect(text).toContain('`.canalparches <#canal|no>`');
+  it('/ayuda lista los comandos con su uso', async () => {
+    const { text } = await run('/ayuda');
+    expect(text).toContain('`/ayuda` Muestra esta ayuda');
+    expect(text).toContain('`/play <cancion>`');
+    expect(text).toContain('`/volumen [nivel]`');
+    expect(text).toContain('`/canalparches elegir|quitar`');
   });
 
-  it('no responde a otros bots ni a mensajes privados', async () => {
-    expect((await run('.ayuda', { bot: true })).reply).not.toHaveBeenCalled();
-    expect((await run('.ayuda', { guild: false })).reply).not.toHaveBeenCalled();
+  it('no responde en mensajes privados', async () => {
+    expect((await run('/ayuda', {}, { guild: false })).count).toBe(0);
   });
 
-  it('.parche enseña el parche, o avisa si la web falla', async () => {
-    expect((await run('.parche')).text).toContain('Parche 19.2 de TFT');
+  it('/parche enseña el parche, o avisa si la web falla', async () => {
+    expect((await run('/parche')).text).toContain('Parche 19.2 de TFT');
     fetchPatch.mockRejectedValue(new Error('caída'));
-    expect((await run('.parche')).text).toContain('No he podido leer la web de Riot');
+    expect((await run('/parche')).text).toContain('No he podido leer la web de Riot');
   });
 
-  it('.compo da una composición del tier pedido con su código', async () => {
+  it('/compo da una composición del tier pedido con su código', async () => {
     fetchComps.mockResolvedValue({
       patch: '19.2b',
       comps: [
@@ -137,63 +151,60 @@ describe('comandos', () => {
       names: ['Annie', 'Ashe', 'Beach Pop'],
       translations: { es: { items: { redbuff: 'Mejora roja' }, traits: {} } },
     });
-    const { text } = await run('.compo s');
+    const { text } = await run('/compo', { tier: 'S' });
     expect(text).toContain('Una S (tier S)');
     expect(text).toContain('**Annie**: Blue Buff, Mejora roja ×2');
     expect(text).toContain('023f0000000000000000000000000000TFTSet19');
-    expect((await run('.compo A')).text).toContain('Una A (tier A)');
-    expect((await run('.compo ashe')).text).toContain('Una A (tier A)');
-    expect((await run('.compo beach pop')).text).toContain('Una S (tier S)');
-    expect((await run('.compo item:mejora roja')).text).toContain('Una S (tier S)');
-    expect((await run('.compo mejora roja')).text).toContain('pon item: delante, así: item:mejora roja');
-    expect((await run('.compo item:patata')).text).toContain('ningún objeto que se llame patata');
-    expect((await run('.compo ashe item:mejora roja')).text).toContain('con ashe + mejora roja');
-    expect((await run('.compo item:')).text).toContain('Se usa así');
-    expect((await run('.compo S ashe')).text).toContain('no hay ninguna composición con ashe y esos filtros');
-    expect((await run('.compo fast8')).text).toContain('Una S (tier S)');
-    expect((await run('.compo fast9')).text).toContain('no hay composiciones fast 9. Estilos disponibles: Fast 8.');
-    expect((await run('.compo A fast8')).text).toContain('con esos filtros');
-    expect((await run('.compo nadie')).text).toContain('No conozco ningún campeón ni rasgo');
+    expect((await run('/compo', { tier: 'A' })).text).toContain('Una A (tier A)');
+    expect((await run('/compo', { buscar: 'ashe' })).text).toContain('Una A (tier A)');
+    expect((await run('/compo', { buscar: 'beach pop' })).text).toContain('Una S (tier S)');
+    expect((await run('/compo', { objeto: 'mejora roja' })).text).toContain('Una S (tier S)');
+    expect((await run('/compo', { buscar: 'mejora roja' })).text).toContain('usa la opción **objeto**');
+    expect((await run('/compo', { objeto: 'patata' })).text).toContain('ningún objeto que se llame patata');
+    expect((await run('/compo', { objeto: 'mejora roja', buscar: 'ashe' })).text).toContain('con ashe + mejora roja');
+    expect((await run('/compo', { tier: 'S', buscar: 'ashe' })).text).toContain('no hay ninguna composición con ashe y esos filtros');
+    expect((await run('/compo', { estilo: 'fast8' })).text).toContain('Una S (tier S)');
+    expect((await run('/compo', { estilo: 'fast9' })).text).toContain('no hay composiciones fast9. Estilos disponibles: Fast 8.');
+    expect((await run('/compo', { tier: 'A', estilo: 'fast8' })).text).toContain('con esos filtros');
+    expect((await run('/compo', { buscar: 'nadie' })).text).toContain('No conozco ningún campeón ni rasgo');
   });
 
-  it('.compo-double da dos composiciones con sus códigos', async () => {
+  it('/compo-double da dos composiciones con sus códigos', async () => {
     const comps = ['Annie', 'Ashe'].map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
-    const { reply, text } = await run('.compo-double');
-    expect(reply.mock.calls[0]![0].embeds).toHaveLength(2);
+    const { answer, text } = await run('/compo-double');
+    expect(answer!.embeds).toHaveLength(2);
     expect(text).toContain('Dos composiciones Fast 8 para Double Up, sin campeones en común');
     expect(text).toContain('Jugador 1');
     expect(text).toContain('02' + '3f0' + '0'.repeat(27) + 'TFTSet19');
     expect(text).toContain('02' + '3f2' + '0'.repeat(27) + 'TFTSet19');
-    expect((await run('.compo-double S')).text).toContain('no hay ninguna composición con esos filtros');
+    expect((await run('/compo-double', { tier: 'S' })).text).toContain('no hay ninguna composición con esos filtros');
   });
 
-  it('.compo-double explica que no hay pareja con el mismo estilo', async () => {
+  it('/compo-double explica que no hay pareja con el mismo estilo', async () => {
     const comps = ['Annie', 'Ashe'].map((name) => ({ name, tier: 'A', style: `Para ${name}`, champions: [name], traits: [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
-    expect((await run('.compo-double annie')).text).toContain('ninguna tiene pareja con el mismo estilo');
+    expect((await run('/compo-double', { buscar: 'annie' })).text).toContain('ninguna tiene pareja con el mismo estilo');
   });
 
-  it('.compo avisa si no hay ninguna lista', async () => {
+  it('/compo avisa si no hay ninguna lista', async () => {
     fetchComps.mockRejectedValue(new Error('caída'));
-    expect((await run('.compo')).text).toContain('No he podido leer las composiciones');
+    expect((await run('/compo')).text).toContain('No he podido leer las composiciones');
   });
 
-  it('.canalparches guarda el canal, enseña el parche actual y se puede quitar', async () => {
-    const { send, text } = await run('.canalparches <#42>');
+  it('/canalparches guarda el canal, enseña el parche actual y se puede quitar', async () => {
+    const { send, text } = await run('/canalparches elegir', { canal: '42' });
     expect(text).toContain('avisaré en <#42>');
     expect(send).toHaveBeenCalledOnce();
     expect(store.guild('g')).toMatchObject({ patchChannelId: '42', lastPatch: '19.2', patchMessageId: 'm' });
     expect(checkPatches).toHaveBeenCalledOnce();
-    await run('.canalparches no');
+    await run('/canalparches quitar');
     expect(store.guild('g').patchChannelId).toBeNull();
   });
 
-  it('.canalparches rechaza a quien no administra, los canales sin permiso y el uso incorrecto', async () => {
-    expect((await run('.canalparches <#42>', { admin: false })).text).toContain('Necesitas ser admin');
-    expect((await run('.canalparches <#42>', { canWrite: false })).text).toContain('No puedo escribir');
-    expect((await run('.canalparches <#99>')).text).toContain('No puedo escribir');
-    expect((await run('.canalparches')).text).toContain('Se usa así');
+  it('/canalparches rechaza a quien no administra y los canales sin permiso', async () => {
+    expect((await run('/canalparches elegir', { canal: '42' }, { admin: false })).text).toContain('Necesitas ser admin');
+    expect((await run('/canalparches elegir', { canal: '42' }, { canWrite: false })).text).toContain('No puedo escribir');
     expect(store.guild('g').patchChannelId).toBeNull();
   });
 });
@@ -204,172 +215,208 @@ it('usa español si el idioma no existe', () => {
 
 it('lee la configuración', () => {
   expect(() => loadConfig({})).toThrow('DISCORD_TOKEN');
-  expect(loadConfig({ DISCORD_TOKEN: 'x' })).toMatchObject({ patchCheckMinutes: 15, prefix: '.' });
-  expect(loadConfig({ DISCORD_TOKEN: 'x', PREFIX: 'dev.' }).prefix).toBe('dev.');
+  expect(loadConfig({ DISCORD_TOKEN: 'x' })).toMatchObject({ patchCheckMinutes: 15, prefix: '' });
+  for (const PREFIX of ['dev.', 'dev', 'Dev-']) expect(loadConfig({ DISCORD_TOKEN: 'x', PREFIX }).prefix).toBe('dev-');
+  expect(loadConfig({ DISCORD_TOKEN: 'x', PREFIX: '.' }).prefix).toBe('');
   expect(loadConfig({ DISCORD_TOKEN: 'x', PATCH_CHECK_MINUTES: '1' }).patchCheckMinutes).toBe(5);
 });
 
-it('el bot de pruebas y el estable no responden a los mismos comandos', () => {
-  expect(parseCommand('dev.play algo', 'dev.')).toMatchObject({ command: { name: 'play' }, args: 'algo' });
-  expect(parseCommand('Dev.play algo', 'dev.')).toMatchObject({ command: { name: 'play' }, args: 'algo' });
-  expect(parseCommand('.play algo', 'dev.')).toBeNull();
-  expect(parseCommand('dev.play algo', '.')).toBeNull();
-  expect(new Store(':memory:', 'dev.').guild('1').prefix).toBe('dev.');
+it('el bot de pruebas y el estable no comparten nombres de comandos', async () => {
+  expect((await run('/dev-ayuda', {}, { prefix: 'dev-' })).text).toContain('`/dev-play <cancion>`');
+  expect((await run('/dev-quita', { numero: 9 }, { prefix: 'dev-', voice: 'v' })).text).toContain('No está sonando nada');
+  expect((await run('/ayuda', {}, { prefix: 'dev-' })).count).toBe(0);
+  expect((await run('/dev-ayuda')).count).toBe(0);
 });
 
 it('explica los fallos de arranque habituales', () => {
-  expect(explainStartupError(new Error('Used disallowed intents'))).toContain('Message Content Intent');
   const invalid = Object.assign(new Error('An invalid token was provided.'), { code: DiscordjsErrorCodes.TokenInvalid });
   expect(explainStartupError(invalid)).toContain('DISCORD_TOKEN');
 });
 
-it('entre dos comandos de una persona pasan dos segundos, y solo se avisa una vez', async () => {
+it('entre dos comandos de una persona pasan dos segundos', async () => {
   vi.useFakeTimers();
   try {
     const cooldown = new Cooldown();
-    expect((await run('.ayuda', { cooldown })).text).toContain('.compo');
-    expect((await run('hola', { cooldown })).reply).not.toHaveBeenCalled();
-    expect((await run('.ayuda', { cooldown })).text).toContain('Espera un par de segundos');
-    expect((await run('.ayuda', { cooldown })).reply).not.toHaveBeenCalled();
-    expect(cooldown.use('otra persona')).toBe('ok');
+    expect((await run('/ayuda', {}, { cooldown })).hidden).toBe(false);
+    expect(await run('/ayuda', {}, { cooldown })).toMatchObject({ hidden: true, text: expect.stringContaining('Espera un par de segundos') });
+    expect(cooldown.use('otra persona')).toBe(true);
     vi.advanceTimersByTime(2_000);
-    expect((await run('.ayuda', { cooldown })).text).toContain('.compo');
+    expect((await run('/ayuda', {}, { cooldown })).hidden).toBe(false);
   } finally {
     vi.useRealTimers();
   }
 });
 
+it('los errores solo los ve quien usó el comando, también si ya salía "pensando..."', async () => {
+  const quick = await run('/salta', {}, { voice: 'v' });
+  expect(quick).toMatchObject({ hidden: true, count: 1 });
+  const slow = await run('/play', { cancion: 'x' });
+  expect(slow).toMatchObject({ hidden: true, count: 1 });
+  expect(slow.interaction.deleteReply).toHaveBeenCalledOnce();
+  expect(slow.interaction.followUp).toHaveBeenCalledOnce();
+  expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).hidden).toBe(false);
+});
+
 describe('música', () => {
-  it('.play no busca nada si la cola está llena', async () => {
+  it('/play no busca nada si la cola está llena', async () => {
     room = 0;
-    expect((await run('.play x', { voice: 'v' })).text).toContain('caben 500 canciones');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('caben 500 canciones');
     expect(enqueue).not.toHaveBeenCalled();
   });
 
-  it('.play busca y encola en el canal de voz de quien escribe', async () => {
-    const { text } = await run('.play mi canción', { voice: 'v' });
-    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', false);
+  it('/play busca y encola en el canal de voz de quien escribe', async () => {
+    const { text } = await run('/play', { cancion: 'mi canción' }, { voice: 'v' });
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', undefined);
     expect(text).toContain('Añadida: **Canción**');
   });
 
-  it('.play acepta un enlace entre < > y dice cuántas canciones trae una lista', async () => {
+  it('/play acepta un enlace entre < > y dice cuántas canciones trae una lista', async () => {
     enqueue.mockResolvedValue({ loadType: 'playlist', playlist: { name: 'Lista' }, tracks: [{}, {}, {}] });
-    const { text } = await run('.p <https://youtu.be/abc>', { voice: 'v' });
+    const { text } = await run('/play', { cancion: '<https://youtu.be/abc>' }, { voice: 'v' });
     expect(enqueue.mock.calls[0]![2]).toBe('https://youtu.be/abc');
     expect(text).toContain('Añadidas 3 canciones de **Lista**');
   });
 
-  it('.play explica por qué no puede sonar', async () => {
-    expect((await run('.play x')).text).toContain('Entra primero');
-    expect((await run('.play x', { voice: 'v', canSpeak: false })).text).toContain('Conectar y Hablar');
+  it('/play explica por qué no puede sonar', async () => {
+    expect((await run('/play', { cancion: 'x' })).text).toContain('Entra primero');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v', canSpeak: false })).text).toContain('Conectar y Hablar');
     playingIn = 'otro';
-    expect((await run('.play x', { voice: 'v' })).text).toContain('mi mismo canal');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('mi mismo canal');
     playingIn = null;
     lavalinkReady = false;
-    expect((await run('.play x', { voice: 'v' })).text).toContain('servidor de música');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('servidor de música');
     expect(enqueue).not.toHaveBeenCalled();
   });
 
-  it('.radio pide además seguir con canciones parecidas', async () => {
-    const { text } = await run('.radio mi canción', { voice: 'v' });
-    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', true);
+  it('/radio pide además seguir con canciones parecidas', async () => {
+    const { text } = await run('/radio', { cancion: 'mi canción' }, { voice: 'v' });
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'similar');
     expect(text).toContain('Añadida: **Canción**. Cuando acabe la cola, seguiré con canciones parecidas.');
-    expect((await run('.radio', { voice: 'v' })).text).toContain('Se usa así');
   });
 
-  it('.play avisa si no encuentra nada o si falla la carga', async () => {
+  it('/radio-artista dice de quién es la radio, o que no conoce al artista', async () => {
+    enqueue.mockResolvedValueOnce({ loadType: 'search', tracks: [{ info: { title: 'Tema' } }], artist: 'Estopa' }).mockResolvedValueOnce(null);
+    const { text } = await run('/radio-artista', { artista: 'estopa' }, { voice: 'v' });
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'estopa', 'u', 'artist');
+    expect(text).toContain('Radio de **Estopa**. Añadida: **Tema**');
+    expect((await run('/radio-artista', { artista: 'x' }, { voice: 'v' })).text).toContain('No he encontrado canciones de ese artista');
+  });
+
+  it('/play avisa si no encuentra nada o si falla la carga', async () => {
     enqueue.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('bloqueado'));
-    expect((await run('.play x', { voice: 'v' })).text).toContain('No he encontrado nada');
-    expect((await run('.play x', { voice: 'v' })).text).toContain('No he podido cargar');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('No he encontrado nada');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('No he podido cargar');
   });
 
-  it('.salta y .stop solo funcionan con música y desde el mismo canal', async () => {
-    expect((await run('.salta', { voice: 'v' })).text).toContain('No está sonando nada');
-    expect((await run('.stop', { voice: 'v' })).text).toContain('No está sonando nada');
+  it('/salta y /stop solo funcionan con música y desde el mismo canal', async () => {
+    expect((await run('/salta', {}, { voice: 'v' })).text).toContain('No está sonando nada');
+    expect((await run('/stop', {}, { voice: 'v' })).text).toContain('No está sonando nada');
     playingIn = 'v';
-    await run('.salta', { voice: 'otro' });
-    await run('.stop', { voice: 'otro' });
+    await run('/salta', {}, { voice: 'otro' });
+    await run('/stop', {}, { voice: 'otro' });
     expect(skip).not.toHaveBeenCalled();
     expect(destroy).not.toHaveBeenCalled();
-    await run('.salta', { voice: 'v' });
-    await run('.para', { voice: 'v' });
+    await run('/salta', {}, { voice: 'v' });
+    await run('/stop', {}, { voice: 'v' });
     expect(skip).toHaveBeenCalledWith(0, false);
     expect(destroy).toHaveBeenCalledOnce();
   });
 });
 
-it('.pausa y .sigue no repiten lo que ya está hecho', async () => {
+it('/pausa y .sigue no repiten lo que ya está hecho', async () => {
   playingIn = 'v';
-  await run('.sigue', { voice: 'v' });
+  await run('/sigue', {}, { voice: 'v' });
   expect(controls.resume).not.toHaveBeenCalled();
-  expect((await run('.pausa', { voice: 'v' })).text).toContain('En pausa.');
+  expect((await run('/pausa', {}, { voice: 'v' })).text).toContain('En pausa.');
   paused = true;
-  await run('.pausa', { voice: 'v' });
+  await run('/pausa', {}, { voice: 'v' });
   expect(controls.pause).toHaveBeenCalledOnce();
-  expect((await run('.sigue', { voice: 'v' })).text).toContain('Sigue la música.');
+  expect((await run('/sigue', {}, { voice: 'v' })).text).toContain('Sigue la música.');
   expect(controls.resume).toHaveBeenCalledOnce();
 });
 
-it('.cola enseña diez canciones y cuántas faltan, aunque no estés en el canal de voz', async () => {
-  expect((await run('.cola')).text).toContain('No está sonando nada');
+it('/cola enseña diez canciones y cuántas faltan, aunque no estés en el canal de voz', async () => {
+  expect((await run('/cola')).text).toContain('No está sonando nada');
   playingIn = 'v';
-  expect((await run('.cola')).text).toContain('Actual · 0:05\\n\\n1. Canción 1 · 1:01\\n2. Canción 2 · 1:01"');
+  expect((await run('/cola')).text).toContain('Actual · 0:05\\n\\n1. Canción 1 · 1:01\\n2. Canción 2 · 1:01"');
   waiting = Array.from({ length: 13 }, (_, i) => ({ info: { title: `C${i + 1}`, duration: 0 } }));
-  const { text } = await run('.cola');
+  const { text } = await run('/cola');
   expect(text).toContain('10. C10 · 0:00\\n… y 3 más');
   expect(text).not.toContain('C11');
   waiting = [];
-  expect((await run('.cola')).text).toContain('No hay más canciones');
+  expect((await run('/cola')).text).toContain('No hay más canciones');
 });
 
-it('.volumen cambia el volumen y lo recuerda', async () => {
-  expect((await run('.volumen')).text).toContain('Volumen: 60 %');
-  expect((await run('.volumen 30', { voice: 'v' })).text).toContain('No está sonando nada');
+it('/volumen cambia el volumen y lo recuerda', async () => {
+  expect((await run('/volumen')).text).toContain('Volumen: 60 %');
+  expect((await run('/volumen', { nivel: 30 }, { voice: 'v' })).text).toContain('No está sonando nada');
   playingIn = 'v';
-  for (const wrong of ['101', '-5', 'alto', '1.5']) expect((await run(`.volumen ${wrong}`, { voice: 'v' })).text).toContain('Se usa así');
   expect(controls.setVolume).not.toHaveBeenCalled();
-  expect((await run('.volumen 30', { voice: 'v' })).text).toContain('Volumen: 30 %');
+  expect((await run('/volumen', { nivel: 30 }, { voice: 'v' })).text).toContain('Volumen: 30 %');
   expect(controls.setVolume).toHaveBeenCalledExactlyOnceWith(30);
   expect(store.guild('g').volume).toBe(30);
 });
 
-it('.mezcla baraja solo desde el mismo canal de voz', async () => {
+it('/repite cambia el modo y lo dice', async () => {
   playingIn = 'v';
-  shuffle.mockReset().mockResolvedValue(2);
-  expect((await run('.mezcla', { voice: 'otro' })).text).toContain('mi mismo canal');
-  expect(shuffle).not.toHaveBeenCalled();
-  expect((await run('.shuffle', { voice: 'v' })).text).toContain('He mezclado las 2 canciones');
+  for (const [modo, answer] of [['track', 'Repito **Actual**'], ['queue', 'Repito la cola'], ['off', 'Ya no repito nada']] as const) {
+    expect((await run('/repite', { modo }, { voice: 'v' })).text).toContain(answer);
+    expect(repeat).toHaveBeenLastCalledWith(expect.objectContaining({ voiceChannelId: 'v' }), modo);
+  }
+  expect((await run('/repite', { modo: 'track' }, { voice: 'otro' })).text).toContain('mi mismo canal');
+  expect(repeat).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify((await run('/cola', {}, { voice: 'v' })).answer)).toContain('Cola · Repitiendo la canción');
 });
 
-describe('.canalmusica', () => {
+it('/quita saca de la cola la canción con ese número', async () => {
+  playingIn = 'v';
+  remove.mockReset().mockResolvedValueOnce({ info: { title: 'Fuera' } }).mockResolvedValueOnce(null);
+  expect((await run('/quita', { numero: 2 }, { voice: 'v' })).text).toContain('Quitada de la cola: **Fuera**');
+  expect(remove).toHaveBeenCalledExactlyOnceWith(expect.anything(), 2);
+  expect((await run('/quita', { numero: 99 }, { voice: 'v' })).text).toContain('con `/cola`');
+  expect((await run('/quita', { numero: 1 }, { voice: 'otro' })).text).toContain('mi mismo canal');
+  expect(remove).toHaveBeenCalledTimes(2);
+});
+
+it('/mezcla baraja solo desde el mismo canal de voz', async () => {
+  playingIn = 'v';
+  shuffle.mockReset().mockResolvedValue(2);
+  expect((await run('/mezcla', {}, { voice: 'otro' })).text).toContain('mi mismo canal');
+  expect(shuffle).not.toHaveBeenCalled();
+  expect((await run('/mezcla', {}, { voice: 'v' })).text).toContain('He mezclado las 2 canciones');
+});
+
+describe('/canalmusica', () => {
   it('limita la música a ese canal, y solo la música', async () => {
     moveCard.mockReset();
-    expect((await run('.canalmusica <#42>', { channelId: '7' })).text).toContain('solo funciona en <#42>');
+    expect((await run('/canalmusica elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
-    for (const command of ['.play x', '.radio x', '.salta', '.mezcla', '.pausa', '.sigue', '.cola', '.volumen', '.stop']) {
-      expect((await run(command, { voice: 'v', channelId: '7' })).text).toContain('tienes que ir a <#42>');
+    const music = commands.filter(({ group }) => group === 'music');
+    expect(music).toHaveLength(12);
+    for (const command of music) {
+      const { text, hidden } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
+      expect(text).toContain('tienes que ir a <#42>');
+      expect(hidden).toBe(true);
     }
     expect(enqueue).not.toHaveBeenCalled();
-    expect((await run('.play x', { voice: 'v' })).text).toContain('Añadida');
-    expect((await run('.parche', { channelId: '7' })).text).toContain('19.2');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('Añadida');
+    expect((await run('/parche', {}, { channelId: '7' })).text).toContain('19.2');
 
     // Se puede quitar desde cualquier canal.
-    await run('.canalmusica no', { channelId: '7' });
-    expect((await run('.play x', { voice: 'v', channelId: '7' })).text).toContain('Añadida');
+    await run('/canalmusica quitar', {}, { channelId: '7' });
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v', channelId: '7' })).text).toContain('Añadida');
   });
 
-  it('rechaza a quien no administra, los canales sin permiso y el uso incorrecto', async () => {
-    expect((await run('.canalmusica <#42>', { admin: false })).text).toContain('Necesitas ser admin');
-    expect((await run('.canalmusica <#42>', { canWrite: false })).text).toContain('No puedo usar ese canal');
-    expect((await run('.canalmusica <#99>')).text).toContain('No puedo usar ese canal');
-    expect((await run('.canalmusica')).text).toContain('Se usa así');
+  it('rechaza a quien no administra y los canales sin permiso', async () => {
+    expect((await run('/canalmusica elegir', { canal: '42' }, { admin: false })).text).toContain('Necesitas ser admin');
+    expect((await run('/canalmusica elegir', { canal: '42' }, { canWrite: false })).text).toContain('No puedo usar ese canal');
     expect(store.guild('g').musicChannelId).toBeNull();
   });
 });
 
-it('.ayuda cabe en los límites de Discord', async () => {
-  const { reply } = await run('.ayuda');
-  const fields = reply.mock.calls[0]![0].embeds[0].data.fields as { value: string }[];
+it('/ayuda cabe en los límites de Discord', async () => {
+  const { answer } = await run('/ayuda');
+  const { fields } = answer!.embeds![0]!.data;
   expect(fields).toHaveLength(3);
   for (const { value } of fields) expect(value.length).toBeLessThanOrEqual(1024);
 });

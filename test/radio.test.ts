@@ -1,8 +1,8 @@
 import type { Player, Track } from 'lavalink-client';
-import { expect, it, vi } from 'vitest';
-import { isFromRadio, type Radio, remember, similarTracks, songKey } from '../src/music/radio.js';
+import { describe, expect, it, vi } from 'vitest';
+import { artistKeys, artistTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks, songKey, spreadArtists } from '../src/music/radio.js';
 
-const track = (identifier: string, info = {}) => ({ info: { identifier, sourceName: 'youtube', title: identifier, author: 'A', isStream: false, ...info } }) as unknown as Track;
+const track = (identifier: string, info = {}) => ({ info: { identifier, sourceName: 'youtube', title: identifier, author: `De ${identifier}`, isStream: false, ...info } }) as unknown as Track;
 const mix = 'https://www.youtube.com/watch?v=a&list=RDa';
 
 function playerWith(results: Record<string, Track[]>) {
@@ -25,7 +25,7 @@ it('si la canción no es de YouTube, la busca allí', async () => {
 
 it('si YouTube no hace mix de ese vídeo, usa otro de la misma canción', async () => {
   const search = vi.fn(async ({ query }: { query: string }) => {
-    if (query === 'A Tema (Official Video)') return { tracks: [track('x'), track('y'), track('a')] };
+    if (query === 'De x Tema (Official Video)') return { tracks: [track('x'), track('y'), track('a')] };
     if (query !== mix) throw new Error('sin mix');
     return { tracks: [track('a', { title: 'Tema (audio)' }), track('b')] };
   });
@@ -50,4 +50,65 @@ it('recuerda solo las últimas canciones y distingue las suyas', () => {
   expect(radio.played.has('0')).toBe(false);
   expect(isFromRadio({ ...track('a'), requester: { id: 'radio' } })).toBe(true);
   expect(isFromRadio({ ...track('a'), requester: { id: '123' } })).toBe(false);
+});
+
+it.each([
+  [{ title: 'Bad Bunny ft. Bomba Estéreo - Ojitos Lindos' }, ['badbunny', 'bombaestereo']],
+  [{ title: 'J BALVIN x BAD BUNNY – LA CANCIÓN', author: 'Letras' }, ['jbalvin', 'badbunny']],
+  [{ title: 'K/DA - POP/STARS (ft. Madison Beer)' }, ['kda']],
+  [{ title: 'a-ha - Take On Me' }, ['aha']],
+  [{ title: 'Tema', author: 'ChappellRoanVEVO' }, ['chappellroan']],
+  [{ title: 'Tema', author: 'Estopa - Topic' }, ['estopa']],
+])('sabe quién canta %o', (info, artists) => {
+  expect(artistKeys(info)).toEqual(artists);
+});
+
+it('separa las canciones de un mismo artista y deja fuera las que no puede', () => {
+  const by = (...titles: string[]) => titles.map((title) => track(title, { title }));
+  const names = (tracks: Track[]) => tracks.map(({ info }) => info.title);
+  const [seed] = by('A - 0');
+  expect(names(spreadArtists(seed!, by('A - 1', 'A - 2', 'B - 1', 'C - 1', 'A, B - 3', 'D - 1')))).toEqual(['B - 1', 'C - 1', 'A - 1', 'D - 1']);
+  expect(names(spreadArtists(seed!, by('A - 1', 'A - 2')))).toEqual(['A - 1', 'A - 2']);
+});
+
+describe('radio de un artista', () => {
+  const song = (title: string, info = {}) => track(title, { title, author: 'Canal', duration: 200_000, ...info });
+  const estopa = { name: 'Estopa', key: 'estopa' };
+
+  it('reconoce al artista escrito, también sin tildes o con erratas', () => {
+    expect(findArtist('rosalia', [song('ROSALÍA - Malamente'), song('Bad Bunny - A'), song('Bad Bunny - B')])).toEqual({ name: 'ROSALÍA', key: 'rosalia' });
+    expect(findArtist('chapell roan', ['A', 'B', 'C'].map((n) => song(`Chappell Roan - ${n}`)))?.name).toBe('Chappell Roan');
+    expect(findArtist('nadie', [song('Uno - A'), song('Dos - B')])).toBeNull();
+    expect(findArtist('nadie', [])).toBeNull();
+  });
+
+  it('la misma canción con otros invitados cuenta como una', () => {
+    const titles = ['ROSALÍA - Berghain (Official Video)', 'ROSALÍA, Björk - Berghain', 'ROSALÍA - Berghain ft. Björk | LUX'];
+    expect(new Set(titles.map((title) => songKey(title, false)))).toEqual(new Set(['berghain']));
+    expect(songKey('Bad Bunny ft. Otro - Tema')).not.toBe(songKey('Bad Bunny ft. Otro - Distinto'));
+  });
+
+  it('solo vale lo que es una canción suya', () => {
+    const ok = ['Estopa - Vino Tinto', 'Estopa y Vicentico - Tu Calorro', 'Rosario, Estopa - Tema'];
+    const bad = ['Morad - Estopa', 'Estopa - Vino Tinto (Karaoke)', 'Estopa Mix 2026', 'Lo mejor de Estopa'];
+    expect([...ok, ...bad].filter((title) => isSongBy(estopa, song(title)))).toEqual(ok);
+    for (const info of [{ isStream: true }, { duration: 30_000 }, { duration: 3_600_000 }]) expect(isSongBy(estopa, song('Estopa - A', info))).toBe(false);
+  });
+
+  it('junta búsquedas y mixes sin repetir, y vuelve a empezar cuando han sonado todas', async () => {
+    const search = vi.fn(async ({ query }: { query: string }) => {
+      if (query === 'Estopa letra lyrics') throw new Error('falla una');
+      return { tracks: query.includes('list=RD') ? [song('Estopa - C'), song('Otro - D')] : [song('Estopa - A'), song('Estopa - A (Letra)'), song('Estopa - B | En directo')] };
+    });
+    const player = { search } as unknown as Player;
+    const names = async (played: Set<string>) => (await artistTracks(player, estopa, played)).map(({ info }) => info.title).sort();
+    expect(await names(new Set())).toEqual(['Estopa - A', 'Estopa - B | En directo', 'Estopa - C']);
+    expect(await names(new Set(['a']))).toEqual(['Estopa - B | En directo', 'Estopa - C']);
+    const played = new Set(['a', 'b', 'c']);
+    const again = (await artistTracks(player, estopa, played)).map(({ info }) => info.title);
+    expect(again).toHaveLength(3);
+    // La que acaba de sonar va la última.
+    expect(again.at(-1)).toBe('Estopa - C');
+    expect(played.size).toBe(0);
+  });
 });
