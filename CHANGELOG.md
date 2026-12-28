@@ -6,14 +6,19 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.2.0
 
-- [ ] Música: repetir la canción o la cola, con `/repite`.
 - [ ] Composiciones: botón "Otra" en `/compo`, que saque otra con los mismos filtros y sin repetir las últimas.
 - [ ] Composiciones: guardar favoritas para volver a sacarlas.
 - [ ] Mantenimiento: avisar a quien administra el bot si algo se rompe, como YouTube o TFTactics.
 
 ### Para la 0.3.0
 
+- [ ] Música: sumar otro artista a la radio de artista que está sonando, con `/radio-añadir <artista>`.
+
+### Más adelante
+
 - [ ] Página web para gestionar el bot.
+
+
 
 ## [Sin publicar]
 
@@ -30,6 +35,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - `/quita` quita de la cola la canción con ese número en `/cola`.
 - `/radio` es más variada: entre dos canciones del mismo artista pone al menos dos de otros.
 - `/radio-artista` pone solo canciones de un artista.
+- `/repite` y el botón Repetir de la tarjeta repiten la canción que suena o toda la cola.
 
 ## [0.1.0] - 2026-12-27
 

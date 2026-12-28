@@ -1,5 +1,5 @@
 import { ChannelType, type GuildMember, PermissionFlagsBits, type SlashCommandBuilder, type VoiceBasedChannel } from 'discord.js';
-import type { Player, SearchResult } from 'lavalink-client';
+import type { Player, RepeatMode, SearchResult } from 'lavalink-client';
 import { MAX_QUEUE, Music } from '../music/music.js';
 import { queueEmbed, shortTitle } from '../ui.js';
 import type { Translate } from '../i18n/index.js';
@@ -14,6 +14,8 @@ const NEEDED = [
 ];
 
 const MUSIC_CHANNELS = [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice] as const;
+
+const REPEAT_REPLIES = { track: 'music.repeatTrackOn', queue: 'music.repeatQueueOn', off: 'music.repeatOff' } as const;
 
 /** Canal de voz de quien usa el comando; si el bot ya está en uno, tiene que ser el mismo. */
 function voiceChannel(music: Music, guildId: string, member: GuildMember | null): VoiceBasedChannel {
@@ -136,9 +138,10 @@ export const musicCommands: Command[] = [
     group: 'music',
     help: 'help.cola',
     async run({ interaction, reply, music, t }) {
-      const queue = music.player(interaction.guildId)?.queue;
-      if (!queue?.current) throw new UserError('music.nothing');
-      await reply({ embeds: [queueEmbed(t, queue.current.info, queue.tracks.map((track) => track.info))] });
+      const player = music.player(interaction.guildId);
+      if (!player?.queue.current) throw new UserError('music.nothing');
+      const { current, tracks } = player.queue;
+      await reply({ embeds: [queueEmbed(t, current.info, tracks.map((track) => track.info), player.repeatMode)] });
     },
   },
   {
@@ -178,6 +181,29 @@ export const musicCommands: Command[] = [
     async run({ interaction, reply, music, t }) {
       const count = await shuffleQueue(music, activePlayer(music, interaction.guildId, interaction.member));
       await reply(t('music.shuffled', { count }));
+    },
+  },
+  {
+    name: 'repite',
+    group: 'music',
+    help: 'help.repite',
+    options: (builder, t) =>
+      builder.addStringOption((option) =>
+        option
+          .setName('modo')
+          .setDescription(t('option.repeat'))
+          .setRequired(true)
+          .addChoices(
+            { name: t('option.repeatTrack'), value: 'track' },
+            { name: t('option.repeatQueue'), value: 'queue' },
+            { name: t('option.repeatOff'), value: 'off' },
+          ),
+      ),
+    async run({ interaction, reply, music, t }) {
+      const player = activePlayer(music, interaction.guildId, interaction.member);
+      const mode = interaction.options.getString('modo', true) as RepeatMode;
+      await music.repeat(player, mode);
+      await reply(t(REPEAT_REPLIES[mode], { title: shortTitle(player.queue.current?.info.title ?? '?') }));
     },
   },
   {

@@ -28,6 +28,10 @@ export class NowPlayingCards {
     this.enqueue(guildId, () => this.strip(this.take(guildId)));
   }
 
+  has(guildId: string): boolean {
+    return this.cards.has(guildId);
+  }
+
   isCurrent(guildId: string, messageId: string): boolean {
     return this.cards.get(guildId)?.id === messageId;
   }

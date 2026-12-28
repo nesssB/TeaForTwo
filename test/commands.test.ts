@@ -21,6 +21,7 @@ const destroy = vi.fn();
 const shuffle = vi.fn();
 const moveCard = vi.fn();
 const remove = vi.fn();
+const repeat = vi.fn();
 const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn() };
 let paused: boolean;
 let waiting: { info: { title: string; duration: number } }[];
@@ -62,8 +63,9 @@ async function run(
     shuffle,
     moveCard,
     remove,
+    repeat,
     room: () => room,
-    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, ...controls, skip, destroy } : undefined),
+    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, repeatMode: 'track', ...controls, skip, destroy } : undefined),
   } as unknown as Music;
   const interaction = {
     commandName,
@@ -355,6 +357,17 @@ it('/volumen cambia el volumen y lo recuerda', async () => {
   expect(store.guild('g').volume).toBe(30);
 });
 
+it('/repite cambia el modo y lo dice', async () => {
+  playingIn = 'v';
+  for (const [modo, answer] of [['track', 'Repito **Actual**'], ['queue', 'Repito la cola'], ['off', 'Ya no repito nada']] as const) {
+    expect((await run('/repite', { modo }, { voice: 'v' })).text).toContain(answer);
+    expect(repeat).toHaveBeenLastCalledWith(expect.objectContaining({ voiceChannelId: 'v' }), modo);
+  }
+  expect((await run('/repite', { modo: 'track' }, { voice: 'otro' })).text).toContain('mi mismo canal');
+  expect(repeat).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify((await run('/cola', {}, { voice: 'v' })).answer)).toContain('Cola · Repitiendo la canción');
+});
+
 it('/quita saca de la cola la canción con ese número', async () => {
   playingIn = 'v';
   remove.mockReset().mockResolvedValueOnce({ info: { title: 'Fuera' } }).mockResolvedValueOnce(null);
@@ -379,7 +392,7 @@ describe('/canalmusica', () => {
     expect((await run('/canalmusica elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
     const music = commands.filter(({ group }) => group === 'music');
-    expect(music).toHaveLength(11);
+    expect(music).toHaveLength(12);
     for (const command of music) {
       const { text, hidden } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
       expect(text).toContain('tienes que ir a <#42>');

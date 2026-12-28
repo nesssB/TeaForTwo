@@ -68,6 +68,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/volumen [nivel]` | Cambia el volumen, de 0 a 100, que se recuerda para la próxima vez; sin número, dice cuál es |
 | `/quita <numero>` | Quita de la cola la canción que tiene ese número en `/cola` |
 | `/mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual |
+| `/repite <modo>` | Repite la canción que suena o toda la cola, o deja de repetir. Al repetir la cola, cada canción que acaba vuelve al final |
 | `/stop` | Quita la música y sale del canal de voz |
 | `/parche` | Muestra el último parche de TFT |
 | `/canalparches elegir` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
@@ -99,9 +100,9 @@ El código lo genera el bot en `src/tft/planner.ts` con el número de cada campe
 
 La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, un servicio que necesita para YouTube. En el canal de voz, el bot necesita Ver canal, Conectar y Hablar. Sale solo a los dos minutos de quedarse sin canciones o sin gente.
 
-La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar y parar, que hace lo mismo que `/stop`. Solo puede usarlos quien esté en el mismo canal de voz.
+La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar, repetir y parar, que hace lo mismo que `/stop`. Cada pulsación en Repetir cambia entre la canción, la cola y nada. Solo puede usarlos quien esté en el mismo canal de voz.
 
-La radio usa los mixes de YouTube, no repite las últimas 200 canciones y separa las del mismo artista. Lo que se pide con `/play` suena antes que sus recomendaciones.
+La radio usa los mixes de YouTube, no repite las últimas 200 canciones y separa las del mismo artista. Lo que se pide con `/play` suena antes que sus recomendaciones. Mientras se repite la cola, la radio no busca canciones nuevas, y poner una radio quita la repetición.
 
 Con `/canalmusica` eliges el único canal de texto donde valen los comandos de música; en los demás, el bot dice cuál es y solo lo ve quien usó el comando. Puede ser el chat de un canal de voz. Si ya hay música sonando, la tarjeta pasa al canal nuevo. Ahí el bot necesita Ver canal, Enviar mensajes, Insertar enlaces y Leer el historial de mensajes.
 
