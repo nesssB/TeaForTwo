@@ -84,7 +84,7 @@ export async function fetchLatestPatch(locale: string): Promise<Patch> {
   };
 }
 
-/** Reutiliza cada respuesta durante un minuto, también los fallos, para que repetir `.parche` no sature la web de Riot. */
+/** Reutiliza cada respuesta durante un minuto, también los fallos, para que repetir `/parche` no sature la web de Riot. */
 export function reuseForAMinute<T>(fetch: (locale: string) => Promise<T>, now = Date.now): (locale: string) => Promise<T> {
   const recent = new Map<string, { result: Promise<T>; at: number }>();
   return (locale) => {
