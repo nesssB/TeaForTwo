@@ -18,6 +18,8 @@ export interface Radio {
 
 export interface RadioArtist extends Artist {
   played: Set<string>;
+  /** Sus canciones por `songKey`. Solo se buscan otra vez cuando han sonado todas, para no saturar YouTube. */
+  songs?: Map<string, Track>;
 }
 
 export interface Artist {
@@ -30,6 +32,9 @@ export function isFromRadio(track: Track | UnresolvedTrack): boolean {
   return (track.requester as { id?: string } | undefined)?.id === RADIO.id;
 }
 
+/** Hasta dónde se mira un título: los de YouTube no pasan de 100 y uno enorme, hecho a propósito, bloquearía el bot. */
+const MAX_TITLE = 300;
+
 /** Separa "Artista - Canción". */
 const SEPARATOR = /\s+[-–—]\s+/;
 
@@ -37,13 +42,14 @@ const plainKey = (text: string) => text.normalize('NFD').toLowerCase().replace(/
 
 /** La misma clave para los distintos vídeos de una canción: quita "(Official Video)", "[4K]", "| Vevo", "Letra" y los signos. `withArtist` a false deja solo la canción. */
 export function songKey(title = '', withArtist = true): string {
-  const clean = title
+  const short = title.slice(0, MAX_TITLE);
+  const clean = short
     .replace(/\([^)]*\)|\[[^\]]*\]|【[^】]*】/g, '')
     .replace(/\s\|.*$/, '')
     .replace(/\b(?:(?:official|lyrics?|music) )*(?:video ?clip|video|lyrics?|letra|audio|visualizer)(?: oficial)?\s*$/i, '');
   const [artist = '', ...rest] = clean.split(SEPARATOR);
   const song = rest.join(' ').replace(/\s(?:ft|feat)\b.*$/i, '');
-  return (song && plainKey(withArtist ? artist + song : song)) || plainKey(clean) || plainKey(title);
+  return (song && plainKey(withArtist ? artist + song : song)) || plainKey(clean) || plainKey(short);
 }
 
 /**
@@ -51,8 +57,8 @@ export function songKey(title = '', withArtist = true): string {
  * una discográfica; por eso solo se mira si el título no lo dice.
  */
 function artistNames({ title = '', author = '' }: { title?: string; author?: string }): string[] {
-  const [written, ...song] = title.split(SEPARATOR);
-  const artists = song.length > 0 ? written! : author.replace(/\s*(?:vevo|- topic|\(?official\)?|\(?oficial\)?)\s*$/i, '');
+  const [written, ...song] = title.slice(0, MAX_TITLE).split(SEPARATOR);
+  const artists = song.length > 0 ? written! : author.slice(0, MAX_TITLE).replace(/\s*(?:vevo|- topic|\(?official\)?|\(?oficial\)?)\s*$/i, '');
   return artists.split(/,|&|\s(?:x|y|vs\.?)\s|[\s(](?:ft|feat|featuring)\b/i).map((name) => name.trim()).filter(plainKey);
 }
 
@@ -125,7 +131,7 @@ const ARTIST_MIXES = 3;
 
 export function isSongBy({ key }: Artist, { info }: Track | UnresolvedTrack): boolean {
   const { duration = 0, isStream, title = '' } = info;
-  return !isStream && duration >= 60_000 && duration <= 600_000 && !NOT_A_SONG.test(title) && artistKeys(info).includes(key);
+  return !isStream && duration >= 60_000 && duration <= 600_000 && !NOT_A_SONG.test(title.slice(0, MAX_TITLE)) && artistKeys(info).includes(key);
 }
 
 /** De qué artista son los resultados de una búsqueda: el que se ha escrito o, si tiene erratas, el que más sale. */
@@ -143,7 +149,20 @@ export function findArtist(written: string, tracks: (Track | UnresolvedTrack)[])
 }
 
 /** Canciones de un artista que no hayan sonado, en orden aleatorio. Cuando ya han sonado todas, vuelve a empezar. */
-export async function artistTracks(player: Player, artist: Artist, played: Set<string>): Promise<Track[]> {
+export async function artistTracks(player: Player, artist: RadioArtist): Promise<Track[]> {
+  const { played } = artist;
+  const fresh = () => [...(artist.songs ?? [])].filter(([key]) => !played.has(key));
+  if (fresh().length === 0) artist.songs = new Map([...(artist.songs ?? []), ...(await findSongs(player, artist))]);
+  const songs = artist.songs!;
+  if (fresh().length > 0) return shuffled(fresh()).map(([, track]) => track);
+  // Al volver a empezar, la mitad que ha sonado hace menos va al final.
+  const recent = new Set([...played].slice(-Math.floor(songs.size / 2)));
+  played.clear();
+  const again = shuffled([...songs]);
+  return [...again.filter(([key]) => !recent.has(key)), ...again.filter(([key]) => recent.has(key))].map(([, track]) => track);
+}
+
+async function findSongs(player: Player, artist: Artist): Promise<Map<string, Track>> {
   const search = async (query: string) => {
     const result = (await player.search({ query }, RADIO).catch(() => null)) as SearchResult | null;
     return result?.tracks.filter((track) => isSongBy(artist, track)) ?? [];
@@ -158,14 +177,7 @@ export async function artistTracks(player: Player, artist: Artist, played: Set<s
   add((await Promise.all(ARTIST_SEARCHES.map((extra) => search(artist.name + extra)))).flat());
   const seeds = shuffled([...songs.values()]).filter(({ info }) => info.sourceName === 'youtube').slice(0, ARTIST_MIXES);
   add((await Promise.all(seeds.map(({ info: { identifier: id } }) => search(`https://www.youtube.com/watch?v=${id}&list=RD${id}`)))).flat());
-
-  const fresh = [...songs].filter(([key]) => !played.has(key));
-  if (fresh.length > 0) return shuffled(fresh).map(([, track]) => track);
-  // Al volver a empezar, la mitad que ha sonado hace menos va al final.
-  const recent = new Set([...played].slice(-Math.floor(songs.size / 2)));
-  played.clear();
-  const again = shuffled([...songs]);
-  return [...again.filter(([key]) => !recent.has(key)), ...again.filter(([key]) => recent.has(key))].map(([, track]) => track);
+  return songs;
 }
 
 /** Con varios artistas, cuántas canciones de cada uno se ponen como poco antes de buscar más. */
@@ -173,7 +185,7 @@ const MIN_ROUNDS = 5;
 
 /** Canciones de varios artistas, por turnos para que suenen por igual. Empieza por uno que no cante `last`. */
 export async function artistsTracks(player: Player, artists: RadioArtist[], last: Track | UnresolvedTrack): Promise<Track[]> {
-  const lists = await Promise.all(artists.map((artist) => artistTracks(player, artist, artist.played)));
+  const lists = await Promise.all(artists.map((artist) => artistTracks(player, artist)));
   if (lists.length === 1) return lists[0]!;
   const singing = artistKeys(last.info);
   const turns = artists

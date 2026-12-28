@@ -87,9 +87,9 @@ export class Alerts {
 function describe(error: unknown): string {
   const { message, cause, code } = Object(error) as { message?: string; cause?: unknown; code?: string };
   const reason = typeof cause === 'string' ? cause : (Object(cause) as Error).message;
-  const text = [message || code || String(error), reason].filter(Boolean).join('\n');
+  const text = [message || code || String(error), reason].filter(Boolean).join('\n').slice(0, 5_000);
   // Sin las líneas "at ...", que solo dicen por dónde pasó en el código.
-  return text.replace(/^\s*at .*$\n?/gm, '').replaceAll('`', "'").trim().slice(0, 500);
+  return text.replace(/^[ \t]*at .*\n?/gm, '').replaceAll('`', "'").trim().slice(0, 500);
 }
 
 /** Escribe por privado a quien creó la aplicación en Discord. */

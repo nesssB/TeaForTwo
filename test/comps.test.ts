@@ -295,6 +295,7 @@ describe('CompSource', () => {
     expect(await read('gu feng, clásica y JAX')).toEqual(['Gu Feng', 'Classical', 'Jax']);
     expect(await read('akali')).toEqual(['Akali K/DA', 'Akali True Damage']);
     expect(await read('jax patata')).toBe('patata');
+    expect(await read('jax '.repeat(25))).toEqual(['Jax']);
     expect(await read(' , ')).toEqual([]);
   });
 

@@ -83,6 +83,9 @@ function itemsOf(comp: Comp): string[] {
   return comp.builds?.flatMap((build) => build.items) ?? [];
 }
 
+/** Las palabras que se prueban juntas al leer varios nombres seguidos; el más largo tiene cuatro. */
+const MAX_WORDS = 5;
+
 /** Los nombres en inglés que encajan con lo escrito en inglés o en cualquier idioma del bot. */
 function findNames(search: string, kind: NameKind, names: string[], translations: Translations = {}): string[] {
   const written = (name: string) => [name, ...Object.keys(translations).map((locale) => translateName(translations, locale, kind, name))];
@@ -167,7 +170,7 @@ export class CompSource {
       let words = part.split(/\s+/).filter((word) => nameKey(word));
       while (words.length > 0) {
         // Primero el nombre más largo, para que "miss fortune" no se lea como dos.
-        let length = words.length;
+        let length = Math.min(words.length, MAX_WORDS);
         const read = () => findNames(words.slice(0, length).join(' '), 'traits', names, translations);
         let matches = read();
         while (matches.length === 0 && --length > 0) matches = read();

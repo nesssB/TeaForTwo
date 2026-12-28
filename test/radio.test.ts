@@ -101,15 +101,37 @@ describe('radio de un artista', () => {
       return { tracks: query.includes('list=RD') ? [song('Estopa - C'), song('Otro - D')] : [song('Estopa - A'), song('Estopa - A (Letra)'), song('Estopa - B | En directo')] };
     });
     const player = { search } as unknown as Player;
-    const names = async (played: Set<string>) => (await artistTracks(player, estopa, played)).map(({ info }) => info.title).sort();
+    const names = async (played: Set<string>) => (await artistTracks(player, { ...estopa, played })).map(({ info }) => info.title).sort();
     expect(await names(new Set())).toEqual(['Estopa - A', 'Estopa - B | En directo', 'Estopa - C']);
     expect(await names(new Set(['a']))).toEqual(['Estopa - B | En directo', 'Estopa - C']);
     const played = new Set(['a', 'b', 'c']);
-    const again = (await artistTracks(player, estopa, played)).map(({ info }) => info.title);
+    const again = (await artistTracks(player, { ...estopa, played })).map(({ info }) => info.title);
     expect(again).toHaveLength(3);
     // La que acaba de sonar va la última.
     expect(again.at(-1)).toBe('Estopa - C');
     expect(played.size).toBe(0);
+  });
+
+  it('no vuelve a buscar hasta que han sonado todas', async () => {
+    const search = vi.fn(async () => ({ tracks: [song('Estopa - A'), song('Estopa - B')] }));
+    const player = { search } as unknown as Player;
+    const artist = { ...estopa, played: new Set(['a']) };
+    await artistTracks(player, artist);
+    const searches = search.mock.calls.length;
+    expect((await artistTracks(player, artist)).map(({ info }) => info.title)).toEqual(['Estopa - B']);
+    expect(search).toHaveBeenCalledTimes(searches);
+    artist.played.add('b');
+    expect(await artistTracks(player, artist)).toHaveLength(2);
+    expect(search.mock.calls.length).toBeGreaterThan(searches);
+  });
+
+  it('un título enorme no bloquea el bot', () => {
+    const start = performance.now();
+    for (const title of [' '.repeat(50_000) + 'x', '('.repeat(50_000), '[a'.repeat(50_000)]) {
+      songKey(title);
+      isSongBy(estopa, song(title, { author: title }));
+    }
+    expect(performance.now() - start).toBeLessThan(200);
   });
 
   it('con varios artistas van por turnos, sin repetir colaboraciones ni acabar con uno solo', async () => {

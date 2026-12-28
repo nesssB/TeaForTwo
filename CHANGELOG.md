@@ -42,6 +42,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### ⬡ Mantenimiento
 
 - El bot avisa por privado a quien lo administra si falla YouTube, Lavalink, TFTactics o la web de parches, y también cuando se arregla.
+- Los textos enormes ya no pueden frenar el bot, y la radio de artista hace menos búsquedas en YouTube.
 
 ## [0.1.0] - 2026-12-27
 
