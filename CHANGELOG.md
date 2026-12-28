@@ -6,7 +6,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.2.0
 
-- [ ] Composiciones: botón "Otra" en `/compo`, que saque otra con los mismos filtros y sin repetir las últimas.
 - [ ] Composiciones: guardar favoritas para volver a sacarlas.
 - [ ] Mantenimiento: avisar a quien administra el bot si algo se rompe, como YouTube o TFTactics.
 
@@ -29,6 +28,13 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - Los canales se ponen con `/canalparches elegir` y `/canalmusica elegir`, y se quitan con `quitar`.
 - Los errores y avisos, como el de ir al canal de música, solo los ve quien usa el comando.
 - El bot ya no necesita leer los mensajes del servidor.
+
+### ⬡ Composiciones
+
+- `/compo` y `/compo-double` tienen la opción `evitar`, para descartar campeones y rasgos. Con ella, `/compo` enseña hasta tres composiciones para elegir.
+- Botón "Otra" en `/compo` y `/compo-double`: da más con los mismos filtros, sin repetir las ya enseñadas mientras queden otras.
+- `/compo-double` junta una Slow Roll con una Fast, en vez de dos del mismo estilo.
+- Animación de dados antes de cada composición. 🎲
 
 ### ⬡ Música
 

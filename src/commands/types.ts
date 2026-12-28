@@ -23,7 +23,7 @@ export interface Context extends Services {
   settings: GuildSettings;
   t: Translate;
   /** Contesta a la vista de todos. */
-  reply(content: string | Pick<InteractionReplyOptions, 'content' | 'embeds'>): Promise<unknown>;
+  reply(content: string | (Pick<InteractionReplyOptions, 'content' | 'embeds' | 'components' | 'files'> & { attachments?: [] })): Promise<unknown>;
 }
 
 export interface Command {

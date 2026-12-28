@@ -128,6 +128,15 @@ export function trackEmbed(
   return embed;
 }
 
+/** Con lo que empieza el id del botón de las composiciones; después va el suyo. */
+export const COMP_BUTTON = 'comp:again:';
+
+export function againButton(label: string, id: string): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(COMP_BUTTON + id).setEmoji('🎲').setLabel(label).setStyle(ButtonStyle.Secondary),
+  );
+}
+
 /** "**Ahri**: Guantelete enjoyado, Diente de Nashor ×2" */
 function buildLine({ champion, items }: Build, translate: (name: string) => string): string {
   const counted = [...new Set(items)].map((item) => {

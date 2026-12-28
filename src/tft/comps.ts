@@ -43,11 +43,19 @@ export interface CompFilter {
   search?: string;
   /** Nombre de un objeto recomendado para alguno de sus campeones. */
   item?: string;
+  /** Campeones que no puede llevar y rasgos que no puede tener activos, como los da `readAvoid`. */
+  avoid?: string[];
+  /** Nombres de las composiciones ya enseñadas, de la más antigua a la última. Solo se repiten si no quedan otras. */
+  seen?: string[];
 }
 
 /** "Slow Roll (6)", "reroll 6" y "reroll6" son la misma clave. */
 function styleKey(style: string): string {
   return nameKey(style).replace(/^(slow|re)?roll/, 'reroll').replace('estandar', 'standard');
+}
+
+function isSlowRoll(style: string): boolean {
+  return styleKey(style).startsWith('reroll');
 }
 
 function hasStyle(comp: Comp, style: string): boolean {
@@ -63,6 +71,12 @@ export interface CompPair {
   second: PickedComp;
   /** Campeones que están en las dos. */
   shared: string[];
+  /** Cuántas parejas hay así. */
+  total: number;
+}
+
+function namesOf(comp: Comp): string[] {
+  return [...comp.champions, ...comp.traits];
 }
 
 function itemsOf(comp: Comp): string[] {
@@ -94,22 +108,36 @@ export class CompSource {
 
   /** Una composición al azar, o null si ninguna cumple el filtro. */
   async pick(filter: CompFilter = {}, random = Math.random): Promise<PickedComp | null> {
+    return (await this.pickSome(1, filter, random)).picked[0] ?? null;
+  }
+
+  /** Varias composiciones distintas al azar, y cuántas hay en total que cumplan el filtro. */
+  async pickSome(count: number, filter: CompFilter = {}, random = Math.random): Promise<{ picked: PickedComp[]; total: number }> {
     const { matching } = await this.candidates(filter);
-    return matching[Math.floor(random() * matching.length)] ?? null;
+    const { seen = [] } = filter;
+    const without = (names: string[]) => matching.filter(({ name }) => !names.includes(name));
+    // Si ya han salido todas, al menos que no sean las últimas.
+    const left = [without(seen), without(seen.slice(-count)), [...matching]].find((comps) => comps.length > 0) ?? [];
+    const picked: PickedComp[] = [];
+    while (picked.length < count && left.length > 0) picked.push(...left.splice(Math.floor(random() * left.length), 1));
+    return { picked, total: matching.length };
   }
 
   /**
-   * Dos composiciones al azar que se juegan igual ("Fast 8" las dos) y no comparten campeones. Si no hubiera
-   * ninguna pareja así, da una de las que menos comparten, siempre con el mismo estilo.
-   * El tier y el estilo valen para las dos y la búsqueda, para una al menos.
+   * Dos composiciones al azar, una Slow Roll y otra que no ("Fast 8", "Fast 9"...), que no comparten campeones.
+   * Si no hubiera ninguna pareja así, da una de las que menos comparten.
+   * El tier y lo que se evita valen para las dos; el estilo y la búsqueda, para una al menos.
    */
-  async pickPair(filter: CompFilter = {}, random = Math.random): Promise<CompPair | null> {
+  async pickPair({ style, ...filter }: CompFilter = {}, random = Math.random): Promise<CompPair | null> {
     const { all, matching } = await this.candidates(filter);
-    let best: CompPair[] = [];
+    let best: Omit<CompPair, 'total'>[] = [];
     let least = Infinity;
     for (const first of matching) {
       for (const second of all) {
-        if (first === second || !first.style || first.style !== second.style) continue;
+        // Si las dos cumplen la búsqueda, la pareja saldría dos veces.
+        const repeated = matching.includes(second) && all.indexOf(second) < all.indexOf(first);
+        if (repeated || !first.style || !second.style || isSlowRoll(first.style) === isSlowRoll(second.style)) continue;
+        if (style && !hasStyle(first, style) && !hasStyle(second, style)) continue;
         const shared = first.champions.filter((champion) => second.champions.includes(champion));
         if (shared.length < least) {
           least = shared.length;
@@ -118,7 +146,37 @@ export class CompSource {
         if (shared.length === least) best.push({ first, second, shared });
       }
     }
-    return best[Math.floor(random() * best.length)] ?? null;
+    const { seen = [] } = filter;
+    const known = (names: string[]) => best.map(({ first, second }) => [first, second].filter(({ name }) => names.includes(name)).length);
+    // La que tenga menos ya enseñadas; si todas lo están, menos de la última pareja.
+    let counts = known(seen);
+    if (Math.min(...counts) === 2) counts = known(seen.slice(-2));
+    const fresh = best.filter((_pair, i) => counts[i] === Math.min(...counts));
+    const pair = fresh[Math.floor(random() * fresh.length)];
+    return pair ? { ...pair, total: best.length } : null;
+  }
+
+  /**
+   * Los campeones y rasgos de un texto como "miss fortune, jax pentakill", en inglés. Las comas no hacen falta.
+   * `unknown` es lo primero que no se reconoce.
+   */
+  async readAvoid(text: string): Promise<{ names: string[]; unknown?: string }> {
+    const { names, translations } = await this.list();
+    const found = new Set<string>();
+    for (const part of text.split(/[,;]|\s+y\s+/i)) {
+      let words = part.split(/\s+/).filter((word) => nameKey(word));
+      while (words.length > 0) {
+        // Primero el nombre más largo, para que "miss fortune" no se lea como dos.
+        let length = words.length;
+        const read = () => findNames(words.slice(0, length).join(' '), 'traits', names, translations);
+        let matches = read();
+        while (matches.length === 0 && --length > 0) matches = read();
+        if (matches.length === 0) return { names: [...found], unknown: words[0] };
+        for (const name of matches) found.add(name);
+        words = words.slice(length);
+      }
+    }
+    return { names: [...found] };
   }
 
   async knowsStyle(style: string): Promise<boolean> {
@@ -144,16 +202,16 @@ export class CompSource {
     return [...new Set(styles)].sort();
   }
 
-  /** Las composiciones del tier y estilo pedidos y, de ellas, las que cumplen también lo demás. */
-  private async candidates({ tier, style, search, item }: CompFilter): Promise<{ all: PickedComp[]; matching: PickedComp[] }> {
+  /** Las composiciones del tier y estilo pedidos, sin lo que se evita, y, de ellas, las que cumplen también lo demás. */
+  private async candidates({ tier, style, search, item, avoid = [] }: CompFilter): Promise<{ all: PickedComp[]; matching: PickedComp[] }> {
     const { patch, comps, names, translations } = await this.list();
     const every = comps
-      .filter((comp) => (!tier || comp.tier === tier) && (!style || hasStyle(comp, style)))
+      .filter((comp) => (!tier || comp.tier === tier) && (!style || hasStyle(comp, style)) && !namesOf(comp).some((name) => avoid.includes(name)))
       .map((comp) => ({ ...comp, patch, translations, code: teamCode(comp.champions, Number.parseInt(patch, 10)) }));
     const wanted = search && findNames(search, 'traits', names, translations);
     const items = item && findNames(item, 'items', comps.flatMap(itemsOf), translations);
     const matches = (comp: Comp) =>
-      (!wanted || [...comp.champions, ...comp.traits].some((name) => wanted.includes(name))) &&
+      (!wanted || namesOf(comp).some((name) => wanted.includes(name))) &&
       (!items || itemsOf(comp).some((name) => items.includes(name)));
     // Mejor las que se puedan pegar, si las hay.
     const ready = every.filter((comp) => comp.code);
