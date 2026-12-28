@@ -5,7 +5,7 @@ import type { Store } from '../db/store.js';
 import { translator } from '../i18n/index.js';
 import { musicButtons, shortTitle, trackEmbed } from '../ui.js';
 import { NowPlayingCards } from './cards.js';
-import { isFromRadio, type Radio, remember, similarTracks } from './radio.js';
+import { artistTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks } from './radio.js';
 
 const LEAVE_AFTER_MS = 120_000;
 /** Canciones que puede pedir la gente; las de la radio no cuentan. */
@@ -86,9 +86,9 @@ export class Music {
 
   /**
    * Busca y encola lo que quepa. Devuelve el resultado, con solo las canciones encoladas, o null si no había nada.
-   * Con `radio`, al acabarse la cola sigue con canciones parecidas.
+   * Al acabarse la cola, 'similar' sigue con canciones parecidas y 'artist', solo con las del artista que se busca.
    */
-  async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, radio = false): Promise<SearchResult | null> {
+  async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, radio?: 'similar' | 'artist'): Promise<(SearchResult & { artist?: string }) | null> {
     const player =
       this.player(voice.guild.id) ??
       this.manager.createPlayer({
@@ -102,7 +102,9 @@ export class Music {
     try {
       const result = (await player.search({ query }, { id: userId })) as SearchResult;
       if (result.loadType === 'error') throw new Error(result.exception?.message ?? 'Lavalink no pudo cargar la canción');
-      if (result.tracks.length === 0) {
+      const artist = radio === 'artist' ? findArtist(query, result.tracks) : undefined;
+      const found = artist ? result.tracks.filter((track) => isSongBy(artist, track)) : result.tracks;
+      if (found.length === 0 || artist === null) {
         if (idle()) await player.destroy();
         return null;
       }
@@ -111,17 +113,17 @@ export class Music {
       if (radio) {
         // Una radio nueva sustituye a las recomendaciones de la anterior.
         tracks.splice(0, tracks.length, ...tracks.filter((track) => !isFromRadio(track)));
-        this.radios.set(player, { played: this.radios.get(player)?.played ?? new Set(), loading: false });
+        this.radios.set(player, { played: this.radios.get(player)?.played ?? new Set(), loading: false, artist });
       }
       // Lo que pide la gente va antes que lo que recomienda la radio.
       const firstFromRadio = tracks.findIndex(isFromRadio);
-      const added = result.tracks.slice(0, result.loadType === 'playlist' ? this.room(player.guildId) : 1);
+      const added = found.slice(0, result.loadType === 'playlist' && !artist ? this.room(player.guildId) : 1);
       await player.queue.add(added, firstFromRadio < 0 ? undefined : firstFromRadio);
       // paused: false, porque la pausa sobrevive a una canción que falla.
       if (!player.queue.current) await player.play({ paused: false });
       // La canción que viene después puede ser nueva.
       else this.refreshCard(player);
-      return { ...result, tracks: added };
+      return { ...result, tracks: added, artist: artist?.name };
     } catch (error) {
       if (idle()) await player.destroy().catch(console.error);
       throw error;
@@ -167,7 +169,8 @@ export class Music {
   private async extendRadio(player: Player, radio: Radio, track: Track | UnresolvedTrack): Promise<void> {
     if (radio.loading) return;
     radio.loading = true;
-    const similar = await similarTracks(player, track, radio.played).catch((error) => {
+    const search = radio.artist ? artistTracks(player, radio.artist, radio.played) : similarTracks(player, track, radio.played);
+    const similar = await search.catch((error) => {
       console.error('No se pudieron buscar canciones parecidas:', error);
       return [];
     });
@@ -192,7 +195,8 @@ export class Music {
     const t = translator(this.store.guild(player.guildId).locale);
     const { tracks } = player.queue;
     const next = tracks[0]?.info.title;
-    return { embeds: [trackEmbed(t, current.info, { next, paused, radio: this.radios.has(player) })], components: [musicButtons(t, { paused, canShuffle: tracks.length > 1 })] };
+    const radio = this.radios.get(player);
+    return { embeds: [trackEmbed(t, current.info, { next, paused, radio: radio && (radio.artist ? t('music.radioOf', { artist: radio.artist.name }) : t('music.radio')) })], components: [musicButtons(t, { paused, canShuffle: tracks.length > 1 })] };
   }
 
   private showCard(player: Player): void {

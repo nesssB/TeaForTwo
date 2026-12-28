@@ -61,6 +61,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/compo-double` | Da dos composiciones para Double Up, con el mismo estilo de juego (por ejemplo, las dos Fast 8) y sin campeones en común. Si no hay ninguna pareja así, mantiene el estilo y avisa de los campeones que comparten |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
+| `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
 | `/salta` | Pasa a la siguiente canción |
 | `/pausa` y `/sigue` | Pausan la música y la reanudan |
 | `/cola` | Muestra la canción que suena y las diez siguientes |

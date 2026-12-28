@@ -264,7 +264,7 @@ describe('música', () => {
 
   it('/play busca y encola en el canal de voz de quien escribe', async () => {
     const { text } = await run('/play', { cancion: 'mi canción' }, { voice: 'v' });
-    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', false);
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', undefined);
     expect(text).toContain('Añadida: **Canción**');
   });
 
@@ -288,8 +288,16 @@ describe('música', () => {
 
   it('/radio pide además seguir con canciones parecidas', async () => {
     const { text } = await run('/radio', { cancion: 'mi canción' }, { voice: 'v' });
-    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', true);
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'similar');
     expect(text).toContain('Añadida: **Canción**. Cuando acabe la cola, seguiré con canciones parecidas.');
+  });
+
+  it('/radio-artista dice de quién es la radio, o que no conoce al artista', async () => {
+    enqueue.mockResolvedValueOnce({ loadType: 'search', tracks: [{ info: { title: 'Tema' } }], artist: 'Estopa' }).mockResolvedValueOnce(null);
+    const { text } = await run('/radio-artista', { artista: 'estopa' }, { voice: 'v' });
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'estopa', 'u', 'artist');
+    expect(text).toContain('Radio de **Estopa**. Añadida: **Tema**');
+    expect((await run('/radio-artista', { artista: 'x' }, { voice: 'v' })).text).toContain('No he encontrado canciones de ese artista');
   });
 
   it('/play avisa si no encuentra nada o si falla la carga', async () => {
@@ -371,7 +379,7 @@ describe('/canalmusica', () => {
     expect((await run('/canalmusica elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
     const music = commands.filter(({ group }) => group === 'music');
-    expect(music).toHaveLength(10);
+    expect(music).toHaveLength(11);
     for (const command of music) {
       const { text, hidden } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
       expect(text).toContain('tienes que ir a <#42>');

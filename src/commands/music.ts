@@ -32,19 +32,19 @@ export function activePlayer(music: Music, guildId: string, member: GuildMember 
 }
 
 /** Busca lo escrito y lo añade a la cola, comprobando antes que se pueda. */
-async function enqueue({ interaction, music }: Context, radio = false): Promise<SearchResult> {
+async function enqueue({ interaction, music }: Context, option: 'cancion' | 'artista' = 'cancion', radio?: 'similar' | 'artist') {
   const { channelId, guildId, member, options, user } = interaction;
   const channel = voiceChannel(music, guildId, member);
   if (!music.ready) throw new UserError('music.offline');
   if (!Music.canJoin(channel)) throw new UserError('music.noPermission');
   if (music.room(guildId) === 0) throw new UserError('music.queueFull', { max: String(MAX_QUEUE) });
   // Discord deja poner <enlace> para que no salga la vista previa.
-  const query = options.getString('cancion', true).trim().replace(/^<(https?:\/\/\S+)>$/, '$1');
+  const query = options.getString(option, true).trim().replace(/^<(https?:\/\/\S+)>$/, '$1');
   const result = await music.enqueue(channel, channelId, query, user.id, radio).catch((error) => {
     console.error('No se pudo cargar la canción:', error);
     throw new UserError('music.loadFailed');
   });
-  if (!result) throw new UserError('music.notFound');
+  if (!result) throw new UserError(radio === 'artist' ? 'music.artistUnknown' : 'music.notFound');
   return result;
 }
 
@@ -85,8 +85,20 @@ export const musicCommands: Command[] = [
     options: songOption,
     slow: true,
     async run(context) {
-      const result = await enqueue(context, true);
+      const result = await enqueue(context, 'cancion', 'similar');
       await context.reply(context.t('music.radioStart', { title: resultTitle(result) }));
+    },
+  },
+  {
+    name: 'radio-artista',
+    group: 'music',
+    help: 'help.radio-artista',
+    options: (builder, t) =>
+      builder.addStringOption((option) => option.setName('artista').setDescription(t('option.artist')).setMaxLength(100).setRequired(true)),
+    slow: true,
+    async run(context) {
+      const result = await enqueue(context, 'artista', 'artist');
+      await context.reply(context.t('music.radioArtistStart', { artist: shortTitle(result.artist ?? '?'), title: resultTitle(result) }));
     },
   },
   {

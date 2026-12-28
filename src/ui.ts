@@ -99,10 +99,10 @@ function trackLength(t: Translate, track: Partial<TrackInfo>): string {
   return track.isStream ? t('music.live') : formatDuration(track.duration ?? 0);
 }
 
-export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = false, radio = false }: { next?: string; paused?: boolean; radio?: boolean } = {}): EmbedBuilder {
+export function trackEmbed(t: Translate, track: TrackInfo, { next, paused = false, radio }: { next?: string; paused?: boolean; radio?: string } = {}): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.primary)
-    .setAuthor({ name: `${t(paused ? 'music.paused' : 'music.nowPlaying')}${radio ? ` · ${t('music.radio')}` : ''}` })
+    .setAuthor({ name: `${t(paused ? 'music.paused' : 'music.nowPlaying')}${radio ? ` · ${radio}` : ''}`.slice(0, 256) })
     .setTitle(shortTitle(track.title))
     .addFields({ name: t('music.next'), value: next ? shortTitle(next) : t('music.nextNone') })
     .setFooter({ text: `${track.author} · ${trackLength(t, track)}`.slice(0, 2048) });

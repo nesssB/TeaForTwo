@@ -12,27 +12,48 @@ export interface Radio {
   /** `songKey` de lo que ya ha sonado, para no repetir. */
   played: Set<string>;
   loading: boolean;
+  /** Si está, la radio solo pone canciones suyas. */
+  artist?: Artist;
+}
+
+export interface Artist {
+  name: string;
+  /** `plainKey` del nombre. */
+  key: string;
 }
 
 export function isFromRadio(track: Track | UnresolvedTrack): boolean {
   return (track.requester as { id?: string } | undefined)?.id === RADIO.id;
 }
 
+/** Separa "Artista - Canción". */
+const SEPARATOR = /\s+[-–—]\s+/;
+
 const plainKey = (text: string) => text.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-/** La misma clave para los distintos vídeos de una canción: quita "(Official Video)", "[4K]" y los signos. */
-export function songKey(title = ''): string {
-  return plainKey(title.replace(/\([^)]*\)|\[[^\]]*\]|【[^】]*】/g, '')) || plainKey(title);
+/** La misma clave para los distintos vídeos de una canción: quita "(Official Video)", "[4K]", "| Vevo", "Letra" y los signos. `withArtist` a false deja solo la canción. */
+export function songKey(title = '', withArtist = true): string {
+  const clean = title
+    .replace(/\([^)]*\)|\[[^\]]*\]|【[^】]*】/g, '')
+    .replace(/\s\|.*$/, '')
+    .replace(/\b(?:(?:official|lyrics?|music) )*(?:video ?clip|video|lyrics?|letra|audio|visualizer)(?: oficial)?\s*$/i, '');
+  const [artist = '', ...rest] = clean.split(SEPARATOR);
+  const song = rest.join(' ').replace(/\s(?:ft|feat)\b.*$/i, '');
+  return (song && plainKey(withArtist ? artist + song : song)) || plainKey(clean) || plainKey(title);
 }
 
 /**
  * Quién canta. En YouTube suele estar en el título, "Artista, Otro - Canción", y el canal puede ser de letras o de
  * una discográfica; por eso solo se mira si el título no lo dice.
  */
-export function artistKeys({ title = '', author = '' }: { title?: string; author?: string }): string[] {
-  const [written, ...song] = title.split(/\s+[-–—]\s+/);
+function artistNames({ title = '', author = '' }: { title?: string; author?: string }): string[] {
+  const [written, ...song] = title.split(SEPARATOR);
   const artists = song.length > 0 ? written! : author.replace(/\s*(?:vevo|- topic|\(?official\)?|\(?oficial\)?)\s*$/i, '');
-  return artists.split(/,|&|\s(?:x|y|vs\.?)\s|[\s(](?:ft|feat|featuring)\b/i).map(plainKey).filter(Boolean);
+  return artists.split(/,|&|\s(?:x|y|vs\.?)\s|[\s(](?:ft|feat|featuring)\b/i).map((name) => name.trim()).filter(plainKey);
+}
+
+export function artistKeys(info: { title?: string; author?: string }): string[] {
+  return artistNames(info).map(plainKey);
 }
 
 /** Las mismas canciones, separando las de un mismo artista. Las que no se pueden separar se quedan fuera. */
@@ -53,7 +74,7 @@ export function spreadArtists<T extends Track | UnresolvedTrack>(after: Track | 
 }
 
 export function remember(radio: Radio, { info }: Track | UnresolvedTrack): void {
-  radio.played.add(songKey(info.title));
+  radio.played.add(songKey(info.title, !radio.artist));
   const [oldest] = radio.played;
   if (oldest && radio.played.size > REMEMBERED) radio.played.delete(oldest);
 }
@@ -85,4 +106,62 @@ export async function similarTracks(player: Player, seed: Track | UnresolvedTrac
     if (found.length > 0) return found;
   }
   return [];
+}
+
+/** Lo que sale al buscar a un artista y no es una canción suya. */
+const NOT_A_SONG = /\b(?:karaoke|cover|instrumental|reacts?|reaction|nightcore|sped up|slowed|8d|playlist|mix|full album|medley|concert|concierto|interview|entrevista|teaser|trailer|making of|behind the scenes|tutorial)\b/i;
+const ARTIST_SEARCHES = ['', ' official video', ' audio', ' letra lyrics'];
+/** Con cuántas canciones del artista se mira además su mix, donde salen otras menos conocidas. */
+const ARTIST_MIXES = 3;
+
+export function isSongBy({ key }: Artist, { info }: Track | UnresolvedTrack): boolean {
+  const { duration = 0, isStream, title = '' } = info;
+  return !isStream && duration >= 60_000 && duration <= 600_000 && !NOT_A_SONG.test(title) && artistKeys(info).includes(key);
+}
+
+/** De qué artista son los resultados de una búsqueda: el que se ha escrito o, si tiene erratas, el que más sale. */
+export function findArtist(written: string, tracks: (Track | UnresolvedTrack)[]): Artist | null {
+  const found = new Map<string, { name: string; count: number }>();
+  for (const name of tracks.flatMap(({ info }) => artistNames(info))) {
+    const key = plainKey(name);
+    found.set(key, { name: found.get(key)?.name ?? name, count: (found.get(key)?.count ?? 0) + 1 });
+  }
+  const key = plainKey(written);
+  const exact = found.get(key);
+  if (exact) return { key, name: exact.name };
+  const [most] = [...found].sort(([, a], [, b]) => b.count - a.count);
+  return most && (most[1].count > 2 || tracks.length === 1) ? { key: most[0], name: most[1].name } : null;
+}
+
+/** Canciones de un artista que no hayan sonado, en orden aleatorio. Cuando ya han sonado todas, vuelve a empezar. */
+export async function artistTracks(player: Player, artist: Artist, played: Set<string>): Promise<Track[]> {
+  const search = async (query: string) => {
+    const result = (await player.search({ query }, RADIO).catch(() => null)) as SearchResult | null;
+    return result?.tracks.filter((track) => isSongBy(artist, track)) ?? [];
+  };
+  const songs = new Map<string, Track>();
+  const add = (tracks: Track[]) => {
+    for (const track of tracks) {
+      const key = songKey(track.info.title, false);
+      if (!songs.has(key)) songs.set(key, track);
+    }
+  };
+  add((await Promise.all(ARTIST_SEARCHES.map((extra) => search(artist.name + extra)))).flat());
+  const seeds = shuffled([...songs.values()]).filter(({ info }) => info.sourceName === 'youtube').slice(0, ARTIST_MIXES);
+  add((await Promise.all(seeds.map(({ info: { identifier: id } }) => search(`https://www.youtube.com/watch?v=${id}&list=RD${id}`)))).flat());
+
+  const fresh = [...songs].filter(([key]) => !played.has(key));
+  if (fresh.length > 0) return shuffled(fresh).map(([, track]) => track);
+  // Al volver a empezar, la mitad que ha sonado hace menos va al final.
+  const recent = new Set([...played].slice(-Math.floor(songs.size / 2)));
+  played.clear();
+  const again = shuffled([...songs]);
+  return [...again.filter(([key]) => !recent.has(key)), ...again.filter(([key]) => recent.has(key))].map(([, track]) => track);
+}
+
+function shuffled<T>(items: T[]): T[] {
+  return items
+    .map((item) => ({ item, order: Math.random() }))
+    .sort((a, b) => a.order - b.order)
+    .map(({ item }) => item);
 }

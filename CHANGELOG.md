@@ -29,6 +29,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - `/quita` quita de la cola la canción con ese número en `/cola`.
 - `/radio` es más variada: entre dos canciones del mismo artista pone al menos dos de otros.
+- `/radio-artista` pone solo canciones de un artista.
 
 ## [0.1.0] - 2026-12-27
 
