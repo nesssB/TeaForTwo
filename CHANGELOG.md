@@ -1,6 +1,6 @@
 # Cambios
 
-Historial de versiones de TeaForTwo, con la más reciente arriba.
+Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ## TO-DO
 
