@@ -6,7 +6,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.2.0
 
-- [ ] Música: radio más variada, sin tantas canciones seguidas del mismo artista.
 - [ ] Música: repetir la canción o la cola, con `/repite`.
 - [ ] Composiciones: botón "Otra" en `/compo`, que saque otra con los mismos filtros y sin repetir las últimas.
 - [ ] Composiciones: guardar favoritas para volver a sacarlas.
@@ -29,6 +28,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### ⬡ Música
 
 - `/quita` quita de la cola la canción con ese número en `/cola`.
+- `/radio` es más variada: entre dos canciones del mismo artista pone al menos dos de otros.
 
 ## [0.1.0] - 2026-12-27
 

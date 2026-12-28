@@ -1,8 +1,8 @@
 import type { Player, Track } from 'lavalink-client';
 import { expect, it, vi } from 'vitest';
-import { isFromRadio, type Radio, remember, similarTracks, songKey } from '../src/music/radio.js';
+import { artistKeys, isFromRadio, type Radio, remember, similarTracks, songKey, spreadArtists } from '../src/music/radio.js';
 
-const track = (identifier: string, info = {}) => ({ info: { identifier, sourceName: 'youtube', title: identifier, author: 'A', isStream: false, ...info } }) as unknown as Track;
+const track = (identifier: string, info = {}) => ({ info: { identifier, sourceName: 'youtube', title: identifier, author: `De ${identifier}`, isStream: false, ...info } }) as unknown as Track;
 const mix = 'https://www.youtube.com/watch?v=a&list=RDa';
 
 function playerWith(results: Record<string, Track[]>) {
@@ -25,7 +25,7 @@ it('si la canción no es de YouTube, la busca allí', async () => {
 
 it('si YouTube no hace mix de ese vídeo, usa otro de la misma canción', async () => {
   const search = vi.fn(async ({ query }: { query: string }) => {
-    if (query === 'A Tema (Official Video)') return { tracks: [track('x'), track('y'), track('a')] };
+    if (query === 'De x Tema (Official Video)') return { tracks: [track('x'), track('y'), track('a')] };
     if (query !== mix) throw new Error('sin mix');
     return { tracks: [track('a', { title: 'Tema (audio)' }), track('b')] };
   });
@@ -50,4 +50,23 @@ it('recuerda solo las últimas canciones y distingue las suyas', () => {
   expect(radio.played.has('0')).toBe(false);
   expect(isFromRadio({ ...track('a'), requester: { id: 'radio' } })).toBe(true);
   expect(isFromRadio({ ...track('a'), requester: { id: '123' } })).toBe(false);
+});
+
+it.each([
+  [{ title: 'Bad Bunny ft. Bomba Estéreo - Ojitos Lindos' }, ['badbunny', 'bombaestereo']],
+  [{ title: 'J BALVIN x BAD BUNNY – LA CANCIÓN', author: 'Letras' }, ['jbalvin', 'badbunny']],
+  [{ title: 'K/DA - POP/STARS (ft. Madison Beer)' }, ['kda']],
+  [{ title: 'a-ha - Take On Me' }, ['aha']],
+  [{ title: 'Tema', author: 'ChappellRoanVEVO' }, ['chappellroan']],
+  [{ title: 'Tema', author: 'Estopa - Topic' }, ['estopa']],
+])('sabe quién canta %o', (info, artists) => {
+  expect(artistKeys(info)).toEqual(artists);
+});
+
+it('separa las canciones de un mismo artista y deja fuera las que no puede', () => {
+  const by = (...titles: string[]) => titles.map((title) => track(title, { title }));
+  const names = (tracks: Track[]) => tracks.map(({ info }) => info.title);
+  const [seed] = by('A - 0');
+  expect(names(spreadArtists(seed!, by('A - 1', 'A - 2', 'B - 1', 'C - 1', 'A, B - 3', 'D - 1')))).toEqual(['B - 1', 'C - 1', 'A - 1', 'D - 1']);
+  expect(names(spreadArtists(seed!, by('A - 1', 'A - 2')))).toEqual(['A - 1', 'A - 2']);
 });

@@ -100,7 +100,7 @@ La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, 
 
 La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar y parar, que hace lo mismo que `/stop`. Solo puede usarlos quien esté en el mismo canal de voz.
 
-La radio usa los mixes de YouTube y no repite las últimas 200 canciones. Lo que se pide con `/play` suena antes que sus recomendaciones.
+La radio usa los mixes de YouTube, no repite las últimas 200 canciones y separa las del mismo artista. Lo que se pide con `/play` suena antes que sus recomendaciones.
 
 Con `/canalmusica` eliges el único canal de texto donde valen los comandos de música; en los demás, el bot dice cuál es y solo lo ve quien usó el comando. Puede ser el chat de un canal de voz. Si ya hay música sonando, la tarjeta pasa al canal nuevo. Ahí el bot necesita Ver canal, Enviar mensajes, Insertar enlaces y Leer el historial de mensajes.
 
