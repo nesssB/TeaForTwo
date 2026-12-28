@@ -4,12 +4,9 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ## TO-DO
 
-### Para la 0.2.0
-
-- [ ] Composiciones: guardar favoritas para volver a sacarlas.
-
 ### Para la 0.3.0
 
+- [ ] Composiciones: las tres mejores del momento, con `/top-compo`.
 - [ ] Música: sumar otro artista a la radio de artista que está sonando, con `/radio-añadir <artista>`.
 
 ### Más adelante
