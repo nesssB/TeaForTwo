@@ -1,6 +1,6 @@
 import type { Player, Track } from 'lavalink-client';
 import { describe, expect, it, vi } from 'vitest';
-import { artistKeys, artistTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks, songKey, spreadArtists } from '../src/music/radio.js';
+import { artistKeys, artistTracks, artistsTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks, songKey, spreadArtists } from '../src/music/radio.js';
 
 const track = (identifier: string, info = {}) => ({ info: { identifier, sourceName: 'youtube', title: identifier, author: `De ${identifier}`, isStream: false, ...info } }) as unknown as Track;
 const mix = 'https://www.youtube.com/watch?v=a&list=RDa';
@@ -110,5 +110,30 @@ describe('radio de un artista', () => {
     // La que acaba de sonar va la última.
     expect(again.at(-1)).toBe('Estopa - C');
     expect(played.size).toBe(0);
+  });
+
+  it('con varios artistas van por turnos, sin repetir colaboraciones ni acabar con uno solo', async () => {
+    const songs: Record<string, string[]> = {
+      Estopa: Array.from({ length: 12 }, (_, i) => `Estopa - E${i}`),
+      Rosalía: [...Array.from({ length: 6 }, (_, i) => `Rosalía - R${i}`), 'Rosalía, Estopa - Juntos'],
+    };
+    songs.Estopa!.push('Rosalía, Estopa - Juntos');
+    const search = vi.fn(async ({ query }: { query: string }) => ({ tracks: (songs[query] ?? []).map((title) => song(title)) }));
+    const player = { search } as unknown as Player;
+    const artists = [{ ...estopa, played: new Set<string>() }, { name: 'Rosalía', key: 'rosalia', played: new Set(['r0']) }];
+    const tracks = (await artistsTracks(player, artists, song('Estopa - Antes'))).map(({ info }) => info.title);
+    expect(tracks[0]).toMatch(/^Rosalía/);
+    expect(new Set(tracks).size).toBe(tracks.length);
+    expect(tracks).not.toContain('Rosalía - R0');
+    const count = (name: string) => tracks.filter((title) => title.startsWith(name)).length;
+    expect(Math.abs(count('Estopa') - count('Rosalía'))).toBeLessThanOrEqual(1);
+  });
+
+  it('cada artista recuerda lo suyo', () => {
+    const artists = [{ ...estopa, played: new Set<string>() }, { name: 'Rosalía', key: 'rosalia', played: new Set<string>() }];
+    const radio = { played: new Set<string>(), loading: false, artists };
+    remember(radio, song('Estopa - Uno'));
+    remember(radio, song('Rosalía, Estopa - Juntos'));
+    expect(artists.map(({ played }) => [...played])).toEqual([['uno', 'juntos'], ['juntos']]);
   });
 });

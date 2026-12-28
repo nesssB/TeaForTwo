@@ -54,6 +54,11 @@ export function shortTitle(title: string): string {
   return plainText(title.length > 100 ? `${title.slice(0, 99)}…` : title);
 }
 
+/** "Estopa, Rosalía y Bad Bunny" */
+export function joinNames(names: string[], locale: string): string {
+  return new Intl.ListFormat(locale).format(names);
+}
+
 export function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000);
   const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];

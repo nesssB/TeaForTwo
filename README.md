@@ -62,6 +62,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
+| `/radio-añadir <artista>` | Suma otro artista a la radio de artista que está puesta, hasta ocho. Las canciones van alternando entre todos |
 | `/salta` | Pasa a la siguiente canción |
 | `/pausa` y `/sigue` | Pausan la música y la reanudan |
 | `/cola` | Muestra la canción que suena y las diez siguientes |

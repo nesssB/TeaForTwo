@@ -4,9 +4,9 @@ import type { Alerts } from '../alerts.js';
 import type { Config } from '../config.js';
 import type { Store } from '../db/store.js';
 import { translator } from '../i18n/index.js';
-import { musicButtons, repeatLabel, shortTitle, trackEmbed } from '../ui.js';
+import { joinNames, musicButtons, repeatLabel, shortTitle, trackEmbed } from '../ui.js';
 import { NowPlayingCards } from './cards.js';
-import { artistTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks } from './radio.js';
+import { artistsTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks } from './radio.js';
 
 const LEAVE_AFTER_MS = 120_000;
 /** Canciones que puede pedir la gente; las de la radio no cuentan. */
@@ -149,7 +149,13 @@ export class Music {
       if (radio) {
         // Una radio nueva sustituye a las recomendaciones de la anterior.
         tracks.splice(0, tracks.length, ...tracks.filter((track) => !isFromRadio(track)));
-        this.radios.set(player, { played: this.radios.get(player)?.played ?? new Set(), loading: false, artist });
+        const before = this.radios.get(player);
+        const known = before?.artists?.find(({ key }) => key === artist?.key);
+        this.radios.set(player, {
+          played: before?.played ?? new Set(),
+          loading: false,
+          artists: artist && [known ?? { ...artist, played: new Set() }],
+        });
         // Si algo se repitiera, la radio no llegaría a sonar.
         this.failing.delete(player);
         player.repeatMode = 'off';
@@ -169,6 +175,33 @@ export class Music {
       if (this.ready && !/^https?:/i.test(query)) void this.alerts.fail('youtube', error);
       throw error;
     }
+  }
+
+  /** Los artistas de la radio que está puesta, o null si no es una radio de artistas. */
+  radioArtists(player: Player): string[] | null {
+    return this.radios.get(player)?.artists?.map(({ name }) => name) ?? null;
+  }
+
+  /**
+   * Suma un artista a la radio, que desde ahora alterna entre todos. Devuelve su nombre y si es nuevo, o null si no
+   * se conoce o la radio se ha quitado mientras se buscaba.
+   */
+  async addArtist(player: Player, written: string): Promise<{ name: string; added: boolean } | null> {
+    const result = (await player.search({ query: written }, { id: 'radio' })) as SearchResult;
+    if (result.loadType === 'error') throw new Error(result.exception?.message ?? 'Lavalink no pudo buscar al artista');
+    const artist = findArtist(written, result.tracks);
+    const before = this.radios.get(player);
+    const { current } = player.queue;
+    if (!artist || !before?.artists || !current) return null;
+    const known = before.artists.find(({ key }) => key === artist.key);
+    if (known) return { name: known.name, added: false };
+    // Una radio nueva, para que se descarte lo que la anterior estuviera buscando.
+    const radio: Radio = { ...before, loading: false, artists: [...before.artists, { ...artist, played: new Set() }] };
+    this.radios.set(player, radio);
+    this.failing.delete(player);
+    player.repeatMode = 'off';
+    await this.extendRadio(player, radio, current);
+    return { name: artist.name, added: true };
   }
 
   /** Baraja las canciones que esperan, sin tocar la que suena. Devuelve cuántas hay. */
@@ -229,7 +262,7 @@ export class Music {
   private async extendRadio(player: Player, radio: Radio, track: Track | UnresolvedTrack): Promise<void> {
     if (radio.loading) return;
     radio.loading = true;
-    const search = radio.artist ? artistTracks(player, radio.artist, radio.played) : similarTracks(player, track, radio.played);
+    const search = radio.artists ? artistsTracks(player, radio.artists, track) : similarTracks(player, track, radio.played);
     const similar = await search.catch((error) => {
       console.error('No se pudieron buscar canciones parecidas:', error);
       return [];
@@ -241,6 +274,9 @@ export class Music {
       this.radios.delete(player);
       this.say(player, { content: translator(this.store.guild(player.guildId).locale)('music.radioEnd') });
     } else {
+      // Al sumar un artista aún esperan las de antes: ya van en la lista nueva.
+      const { tracks } = player.queue;
+      tracks.splice(0, tracks.length, ...tracks.filter((waiting) => !isFromRadio(waiting)));
       await player.queue.add(similar);
       // La canción anterior ya podía haber acabado.
       if (!player.queue.current) await player.play({ paused: false }).catch(console.error);
@@ -252,12 +288,13 @@ export class Music {
     const current = player.queue.current;
     if (!current) return null;
     const { paused, repeatMode } = player;
-    const t = translator(this.store.guild(player.guildId).locale);
+    const { locale } = this.store.guild(player.guildId);
+    const t = translator(locale);
     const { tracks } = player.queue;
     const next = repeatMode === 'track' ? current : (tracks[0] ?? (repeatMode === 'queue' ? current : undefined));
     const radio = this.radios.get(player);
     const labels = [
-      radio && (radio.artist ? t('music.radioOf', { artist: radio.artist.name }) : t('music.radio')),
+      radio && (radio.artists ? t('music.radioOf', { artist: joinNames(radio.artists.map(({ name }) => name), locale) }) : t('music.radio')),
       repeatLabel(t, repeatMode),
     ].filter((label) => label !== undefined);
     return {

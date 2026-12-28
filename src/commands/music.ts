@@ -1,10 +1,13 @@
 import type { GuildMember, SlashCommandBuilder, VoiceBasedChannel } from 'discord.js';
 import type { Player, RepeatMode, SearchResult } from 'lavalink-client';
 import { MAX_QUEUE, Music } from '../music/music.js';
-import { queueEmbed, shortTitle } from '../ui.js';
+import { joinNames, queueEmbed, shortTitle } from '../ui.js';
 import type { Translate } from '../i18n/index.js';
 import { channelOptions, TEXT_CHANNELS, usableChannel } from './channel.js';
 import { type Command, type Context, UserError } from './types.js';
+
+/** Con más, cada uno sonaría muy de vez en cuando y no cabrían en la tarjeta. */
+const MAX_ARTISTS = 8;
 
 const REPEAT_REPLIES = { track: 'music.repeatTrackOn', queue: 'music.repeatQueueOn', off: 'music.repeatOff' } as const;
 
@@ -51,6 +54,10 @@ export async function shuffleQueue(music: Music, player: Player): Promise<number
   return music.shuffle(player);
 }
 
+function artistOption(builder: SlashCommandBuilder, t: Translate) {
+  return builder.addStringOption((option) => option.setName('artista').setDescription(t('option.artist')).setMaxLength(100).setRequired(true));
+}
+
 function songOption(builder: SlashCommandBuilder, t: Translate) {
   return builder.addStringOption((option) => option.setName('cancion').setDescription(t('option.song')).setMaxLength(500).setRequired(true));
 }
@@ -86,12 +93,32 @@ export const musicCommands: Command[] = [
     name: 'radio-artista',
     group: 'music',
     help: 'help.radio-artista',
-    options: (builder, t) =>
-      builder.addStringOption((option) => option.setName('artista').setDescription(t('option.artist')).setMaxLength(100).setRequired(true)),
+    options: artistOption,
     slow: true,
     async run(context) {
       const result = await enqueue(context, 'artista', 'artist');
       await context.reply(context.t('music.radioArtistStart', { artist: shortTitle(result.artist ?? '?'), title: resultTitle(result) }));
+    },
+  },
+  {
+    name: 'radio-añadir',
+    group: 'music',
+    help: 'help.radio-añadir',
+    options: artistOption,
+    slow: true,
+    async run({ interaction, music, prefix, reply, settings, t }) {
+      const player = activePlayer(music, interaction.guildId, interaction.member);
+      const artists = music.radioArtists(player);
+      if (!artists) throw new UserError('music.noArtistRadio', { radio: `/${prefix}radio-artista` });
+      if (artists.length >= MAX_ARTISTS) throw new UserError('music.artistsFull', { max: String(MAX_ARTISTS) });
+      const result = await music.addArtist(player, interaction.options.getString('artista', true).trim()).catch((error) => {
+        console.error('No se pudo buscar al artista:', error);
+        throw new UserError('music.loadFailed');
+      });
+      if (!result) throw new UserError('music.artistUnknown');
+      const artist = shortTitle(result.name);
+      if (!result.added) throw new UserError('music.artistRepeated', { artist });
+      await reply(t('music.artistAdded', { artist, artists: joinNames([...artists, result.name].map(shortTitle), settings.locale) }));
     },
   },
   {

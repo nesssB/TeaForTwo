@@ -7,7 +7,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### Para la 0.3.0
 
 - [ ] Composiciones: las tres mejores del momento, con `/top-compo`.
-- [ ] Música: sumar otro artista a la radio de artista que está sonando, con `/radio-añadir <artista>`.
 
 ### Más adelante
 
@@ -37,7 +36,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - `/quita` quita de la cola la canción con ese número en `/cola`.
 - `/radio` es más variada: entre dos canciones del mismo artista pone al menos dos de otros.
-- `/radio-artista` pone solo canciones de un artista.
+- `/radio-artista` pone solo canciones de un artista, y `/radio-añadir` suma otros a esa radio para que vayan alternando.
 - `/repite` y el botón Repetir de la tarjeta repiten la canción que suena o toda la cola.
 
 ### ⬡ Mantenimiento

@@ -12,8 +12,12 @@ export interface Radio {
   /** `songKey` de lo que ya ha sonado, para no repetir. */
   played: Set<string>;
   loading: boolean;
-  /** Si está, la radio solo pone canciones suyas. */
-  artist?: Artist;
+  /** Si están, la radio solo pone canciones suyas, y cada uno lleva la cuenta de las que han sonado. */
+  artists?: RadioArtist[];
+}
+
+export interface RadioArtist extends Artist {
+  played: Set<string>;
 }
 
 export interface Artist {
@@ -73,10 +77,15 @@ export function spreadArtists<T extends Track | UnresolvedTrack>(after: Track | 
   return spread.length > 0 ? spread : tracks;
 }
 
-export function remember(radio: Radio, { info }: Track | UnresolvedTrack): void {
-  radio.played.add(songKey(info.title, !radio.artist));
-  const [oldest] = radio.played;
-  if (oldest && radio.played.size > REMEMBERED) radio.played.delete(oldest);
+export function remember({ artists, played }: Radio, { info }: Track | UnresolvedTrack): void {
+  const add = (songs: Set<string>, key: string) => {
+    songs.add(key);
+    const [oldest] = songs;
+    if (oldest && songs.size > REMEMBERED) songs.delete(oldest);
+  };
+  if (!artists) return add(played, songKey(info.title));
+  const singers = artistKeys(info);
+  for (const artist of artists) if (singers.includes(artist.key)) add(artist.played, songKey(info.title, false));
 }
 
 /** Canciones parecidas que no hayan sonado: el mix que hace YouTube a partir de esta. */
@@ -157,6 +166,31 @@ export async function artistTracks(player: Player, artist: Artist, played: Set<s
   played.clear();
   const again = shuffled([...songs]);
   return [...again.filter(([key]) => !recent.has(key)), ...again.filter(([key]) => recent.has(key))].map(([, track]) => track);
+}
+
+/** Con varios artistas, cuántas canciones de cada uno se ponen como poco antes de buscar más. */
+const MIN_ROUNDS = 5;
+
+/** Canciones de varios artistas, por turnos para que suenen por igual. Empieza por uno que no cante `last`. */
+export async function artistsTracks(player: Player, artists: RadioArtist[], last: Track | UnresolvedTrack): Promise<Track[]> {
+  const lists = await Promise.all(artists.map((artist) => artistTracks(player, artist, artist.played)));
+  if (lists.length === 1) return lists[0]!;
+  const singing = artistKeys(last.info);
+  const turns = artists
+    .map(({ key }, i) => ({ list: lists[i]!, sounding: singing.includes(key) }))
+    .filter(({ list }) => list.length > 0)
+    .sort((a, b) => Number(a.sounding) - Number(b.sounding));
+  // Hasta donde llega el que menos tiene: con el resto, al final solo sonaría uno.
+  const rounds = Math.max(MIN_ROUNDS, Math.min(...turns.map(({ list }) => list.length)));
+  const songs = new Map<string, Track>();
+  for (let round = 0; round < rounds; round++) {
+    for (const { list } of turns) {
+      const track = list[round];
+      // Una colaboración entre dos de ellos sale en las dos listas.
+      if (track && !songs.has(songKey(track.info.title, false))) songs.set(songKey(track.info.title, false), track);
+    }
+  }
+  return [...songs.values()];
 }
 
 function shuffled<T>(items: T[]): T[] {
