@@ -9,13 +9,15 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 import { type Translate, translator } from '../i18n/index.js';
+import { checkChannel } from './channel.js';
+import { commandChannelCommand } from './commandChannel.js';
 import { compCommands } from './comp.js';
 import { helpCommand } from './help.js';
 import { musicCommands } from './music.js';
 import { patchCommands } from './patch.js';
 import { type Command, type Services, UserError } from './types.js';
 
-export const commands: Command[] = [helpCommand, ...compCommands, ...patchCommands, ...musicCommands];
+export const commands: Command[] = [helpCommand, ...compCommands, ...patchCommands, ...musicCommands, commandChannelCommand];
 
 /** Lo que hay que registrar en Discord para que un comando salga al escribir "/". */
 export function commandData(command: Command, prefix: string, t: Translate): RESTPostAPIChatInputApplicationCommandsJSONBody {
@@ -47,10 +49,7 @@ export async function handleCommand(interaction: Interaction, services: Services
   try {
     if (!services.cooldown.use(interaction.user.id)) throw new UserError('error.cooldown');
     if (command.admin && !interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) throw new UserError('error.admin');
-    const { musicChannelId } = settings;
-    if (command.group === 'music' && musicChannelId && musicChannelId !== interaction.channelId) {
-      throw new UserError('music.wrongChannel', { channel: `<#${musicChannelId}>` });
-    }
+    checkChannel(settings, command, interaction.channelId);
     if (command.slow) await interaction.deferReply();
     await command.run({
       ...services,

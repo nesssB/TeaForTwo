@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { ApplicationCommandOptionType, ChannelType, DiscordjsErrorCodes, type Interaction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cooldown } from '../src/commands/cooldown.js';
@@ -115,7 +119,7 @@ describe('registro en Discord', () => {
 
   it('los de administración solo le salen a quien gestiona el servidor', () => {
     const limited = commands.filter((command) => commandData(command, '', t).default_member_permissions).map(({ name }) => name);
-    expect(limited).toEqual(['canalparches', 'canalmusica']);
+    expect(limited).toEqual(['canalparches', 'canalmusica', 'canalcomandos']);
   });
 
   it('las opciones que se leen están registradas', () => {
@@ -404,6 +408,60 @@ it('/mezcla baraja solo desde el mismo canal de voz', async () => {
   expect((await run('/mezcla', {}, { voice: 'otro' })).text).toContain('mi mismo canal');
   expect(shuffle).not.toHaveBeenCalled();
   expect((await run('/mezcla', {}, { voice: 'v' })).text).toContain('He mezclado las 2 canciones');
+});
+
+describe('/canalcomandos', () => {
+  it('limita todos los comandos a ese canal, menos los de administración', async () => {
+    moveCard.mockReset();
+    expect((await run('/canalcomandos elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funcionan en <#42>, también los de música');
+    expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
+    for (const command of commands.filter(({ admin }) => !admin)) {
+      const { text, hidden, count } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
+      expect(text).toContain('Aquí no, los comandos van en <#42>');
+      expect(hidden).toBe(true);
+      expect(count).toBe(1);
+    }
+    expect((await run('/parche')).text).toContain('19.2');
+    // Se puede quitar desde cualquier canal.
+    expect((await run('/canalcomandos quitar', {}, { channelId: '7' })).text).toContain('todos los canales');
+    expect((await run('/parche', {}, { channelId: '7' })).text).toContain('19.2');
+  });
+
+  it('la música sigue en su canal si lo tiene, y si se le quita va con los demás', async () => {
+    await run('/canalmusica elegir', { canal: '5' });
+    moveCard.mockReset();
+    expect((await run('/canalcomandos elegir', { canal: '42' })).text).toContain('La música sigue en <#5>');
+    expect(moveCard).not.toHaveBeenCalled();
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('para la música tienes que ir a <#5>');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v', channelId: '5' })).text).toContain('Añadida');
+    expect((await run('/ayuda', {}, { channelId: '5' })).text).toContain('los comandos van en <#42>');
+    expect((await run('/canalmusica quitar')).text).toContain('La música pasa a <#42>');
+    expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
+    expect((await run('/play', { cancion: 'x' }, { voice: 'v' })).text).toContain('Añadida');
+  });
+
+  it('rechaza a quien no administra y los canales sin permiso', async () => {
+    expect((await run('/canalcomandos elegir', { canal: '42' }, { admin: false })).text).toContain('Necesitas ser admin');
+    expect((await run('/canalcomandos elegir', { canal: '42' }, { canWrite: false })).text).toContain('No puedo usar ese canal');
+    expect(store.guild('g').commandChannelId).toBeNull();
+  });
+
+  it('añade el canal a una base de datos de la 0.1.0 sin perder lo que tiene', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'teafortwo-'));
+    const path = join(folder, 'bot.db');
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE guilds (guild_id TEXT PRIMARY KEY, locale TEXT NOT NULL DEFAULT 'es', patch_channel_id TEXT, last_patch TEXT, patch_message_id TEXT, music_channel_id TEXT, volume INTEGER NOT NULL DEFAULT 60);
+      INSERT INTO guilds (guild_id, patch_channel_id, music_channel_id, volume) VALUES ('g', '1', '2', 35)`);
+    old.close();
+    const updated = new Store(path);
+    expect(updated.guild('g')).toMatchObject({ patchChannelId: '1', musicChannelId: '2', volume: 35, commandChannelId: null });
+    updated.setCommandChannel('g', '3');
+    updated.close();
+    const again = new Store(path);
+    expect(again.guild('g').commandChannelId).toBe('3');
+    again.close();
+    rmSync(folder, { recursive: true });
+  });
 });
 
 describe('/canalmusica', () => {

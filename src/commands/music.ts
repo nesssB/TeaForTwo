@@ -1,19 +1,10 @@
-import { ChannelType, type GuildMember, PermissionFlagsBits, type SlashCommandBuilder, type VoiceBasedChannel } from 'discord.js';
+import type { GuildMember, SlashCommandBuilder, VoiceBasedChannel } from 'discord.js';
 import type { Player, RepeatMode, SearchResult } from 'lavalink-client';
 import { MAX_QUEUE, Music } from '../music/music.js';
 import { queueEmbed, shortTitle } from '../ui.js';
 import type { Translate } from '../i18n/index.js';
-import { channelOptions } from './channel.js';
+import { channelOptions, TEXT_CHANNELS, usableChannel } from './channel.js';
 import { type Command, type Context, UserError } from './types.js';
-
-const NEEDED = [
-  PermissionFlagsBits.ViewChannel,
-  PermissionFlagsBits.SendMessages,
-  PermissionFlagsBits.EmbedLinks,
-  PermissionFlagsBits.ReadMessageHistory,
-];
-
-const MUSIC_CHANNELS = [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice] as const;
 
 const REPEAT_REPLIES = { track: 'music.repeatTrackOn', queue: 'music.repeatQueueOn', off: 'music.repeatOff' } as const;
 
@@ -221,18 +212,18 @@ export const musicCommands: Command[] = [
   {
     name: 'canalmusica',
     help: 'help.canalmusica',
-    // También vale el chat de un canal de voz.
-    options: channelOptions(MUSIC_CHANNELS, 'option.musicPick', 'option.musicClear'),
+    options: channelOptions(TEXT_CHANNELS, 'option.musicPick', 'option.musicClear'),
     admin: true,
-    async run({ interaction, reply, store, music, t }) {
-      const { client, guildId, options } = interaction;
+    async run({ interaction, reply, settings, store, music, t }) {
+      const { guildId, options } = interaction;
       if (options.getSubcommand() === 'quitar') {
         store.setMusicChannel(guildId, null);
-        await reply(t('music.channelOff'));
+        const { commandChannelId } = settings;
+        if (commandChannelId) music.moveCard(guildId, commandChannelId);
+        await reply(commandChannelId ? t('music.channelShared', { channel: `<#${commandChannelId}>` }) : t('music.channelOff'));
         return;
       }
-      const channel = options.getChannel('canal', true, MUSIC_CHANNELS);
-      if (!channel.permissionsFor(client.user)?.has(NEEDED)) throw new UserError('music.channelBad');
+      const channel = usableChannel(interaction);
       store.setMusicChannel(guildId, channel.id);
       music.moveCard(guildId, channel.id);
       await reply(t('music.channelSet', { channel: `<#${channel.id}>` }));

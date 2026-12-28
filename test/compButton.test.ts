@@ -51,6 +51,7 @@ async function press(customId: string, { diceFail = false } = {}) {
     inCachedGuild: () => true,
     customId,
     guildId: 'g',
+    channelId: '7',
     deferred: false,
     replied: false,
     deferUpdate: vi.fn(async () => void (interaction.deferred = true)),
@@ -152,4 +153,12 @@ it('si los dados fallan, la composición sale igual', async () => {
   const answer = await use('compo', {}, reply);
   expect(answer.embeds).toHaveLength(1);
   expect((await press(button(answer)!.custom_id, { diceFail: true })).answer.embeds).toHaveLength(1);
+});
+
+it('fuera del canal de los comandos no saca nada', async () => {
+  const id = button(await use('compo'))!.custom_id;
+  store.setCommandChannel('g', '42');
+  const { interaction } = await press(id);
+  expect(interaction.reply).toHaveBeenCalledExactlyOnceWith({ content: expect.stringContaining('los comandos van en <#42>'), flags: 64 });
+  expect(interaction.followUp).not.toHaveBeenCalled();
 });

@@ -11,7 +11,9 @@ export interface GuildSettings {
   lastPatch: string | null;
   /** Mensaje de ese parche, del que cuelga el hilo de actualizaciones. */
   patchMessageId: string | null;
-  /** Único canal donde funciona la música; null si vale cualquiera. */
+  /** Único canal donde funcionan los comandos; null si vale cualquiera. */
+  commandChannelId: string | null;
+  /** Canal propio de la música; si es null, va con los demás comandos. */
   musicChannelId: string | null;
   /** Volumen de la música, de 0 a 100. */
   volume: number;
@@ -32,6 +34,7 @@ export class Store {
         last_patch TEXT,
         patch_message_id TEXT,
         music_channel_id TEXT,
+        command_channel_id TEXT,
         volume INTEGER NOT NULL DEFAULT 60
       );
       CREATE TABLE IF NOT EXISTS announced_updates (
@@ -47,7 +50,7 @@ export class Store {
     `);
     // Columnas que les faltan a las bases de datos de versiones anteriores.
     const columns = this.db.prepare('PRAGMA table_info(guilds)').all();
-    const added = { patch_message_id: 'TEXT', music_channel_id: 'TEXT', volume: 'INTEGER NOT NULL DEFAULT 60' };
+    const added = { patch_message_id: 'TEXT', music_channel_id: 'TEXT', command_channel_id: 'TEXT', volume: 'INTEGER NOT NULL DEFAULT 60' };
     for (const [name, type] of Object.entries(added)) {
       if (!columns.some((column) => column.name === name)) this.db.exec(`ALTER TABLE guilds ADD COLUMN ${name} ${type}`);
     }
@@ -63,6 +66,7 @@ export class Store {
       patchChannelId: row.patch_channel_id as string | null,
       lastPatch: row.last_patch as string | null,
       patchMessageId: row.patch_message_id as string | null,
+      commandChannelId: row.command_channel_id as string | null,
       musicChannelId: row.music_channel_id as string | null,
       volume: Number(row.volume),
     };
@@ -86,6 +90,11 @@ export class Store {
     this.db
       .prepare('UPDATE guilds SET last_patch = ?, patch_message_id = ? WHERE guild_id = ?')
       .run(patch, messageId, guildId);
+  }
+
+  setCommandChannel(guildId: string, channelId: string | null): void {
+    this.guild(guildId);
+    this.db.prepare('UPDATE guilds SET command_channel_id = ? WHERE guild_id = ?').run(channelId, guildId);
   }
 
   setMusicChannel(guildId: string, channelId: string | null): void {

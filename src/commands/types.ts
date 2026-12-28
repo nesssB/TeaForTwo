@@ -31,7 +31,7 @@ export interface Command {
   /** Discord admite 100 caracteres como mucho. */
   help: MessageKey;
   options?(builder: SlashCommandBuilder, t: Translate): unknown;
-  /** Los de música salen aparte en la ayuda y solo funcionan en el canal de música, si se ha elegido uno. */
+  /** Los de música salen aparte en la ayuda y solo funcionan en su canal, si se ha elegido uno. */
   group?: 'music';
   /** Solo para quien tenga el permiso Gestionar servidor. */
   admin?: boolean;

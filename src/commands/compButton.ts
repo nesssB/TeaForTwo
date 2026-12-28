@@ -3,6 +3,7 @@ import { type Interaction, MessageFlags } from 'discord.js';
 import { translator } from '../i18n/index.js';
 import type { CompFilter } from '../tft/comps.js';
 import { againButton, COMP_BUTTON } from '../ui.js';
+import { checkChannel } from './channel.js';
 import type { CompAnswer, CompSearch } from './comp.js';
 import { rollDice } from './dice.js';
 import { type Services, UserError } from './types.js';
@@ -35,10 +36,13 @@ export function withAgain({ message, shown, more, label }: CompAnswer, search: C
 
 export async function handleCompButton(interaction: Interaction, { store, comps }: Pick<Services, 'store' | 'comps'>): Promise<void> {
   if (!interaction.isButton() || !interaction.inCachedGuild() || !interaction.customId.startsWith(COMP_BUTTON)) return;
-  const { locale } = store.guild(interaction.guildId);
+  const settings = store.guild(interaction.guildId);
+  const { locale } = settings;
   const t = translator(locale);
   const again = waiting.get(interaction.customId.slice(COMP_BUTTON.length));
   try {
+    // Puede ser de antes de elegir el canal.
+    checkChannel(settings, {}, interaction.channelId);
     if (!again) {
       await interaction.update({ components: [] });
       throw new UserError('comp.againExpired');

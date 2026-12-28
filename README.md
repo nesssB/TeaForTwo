@@ -13,7 +13,7 @@ Bot de Discord para Teamfight Tactics y música. Los comandos salen al escribir 
 | Base de datos | volumen `data` de Docker | `data/teafortwo.db` |
 | Código | el de la última vez que se construyó | el de la carpeta, al momento |
 
-Pueden estar a la vez en el mismo servidor y comparten Lavalink, el servidor de música. Cada uno tiene su configuración, así que los canales se eligen por separado: `/canalmusica` y `/dev-canalmusica`.
+Pueden estar a la vez en el mismo servidor y comparten Lavalink, el servidor de música. Cada uno tiene su configuración, así que los canales se eligen por separado: `/canalcomandos` y `/dev-canalcomandos`, por ejemplo.
 
 ## Preparación
 
@@ -73,8 +73,10 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/parche` | Muestra el último parche de TFT |
 | `/canalparches elegir` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
 | `/canalparches quitar` | Deja de avisar |
+| `/canalcomandos elegir` | Los comandos solo funcionan en ese canal de texto; los de música también, si no tienen el suyo (requiere Gestionar servidor) |
+| `/canalcomandos quitar` | Los comandos funcionan en todos los canales, como al principio |
 | `/canalmusica elegir` | La música solo funciona en ese canal de texto (requiere Gestionar servidor) |
-| `/canalmusica quitar` | La música funciona en todos los canales, como al principio |
+| `/canalmusica quitar` | La música deja de tener un canal propio y va con los demás comandos |
 
 `/compo` y `/compo-double` tienen estas opciones, que se pueden combinar: `tier` (S o A), `estilo` (`fast 8`, `reroll6`), `buscar` (un campeón o un rasgo), `objeto` y `evitar` (campeones o rasgos que no quieres, como `jax, pentakill, gu feng`). Con `evitar`, `/compo` enseña hasta tres para elegir. El botón "Otra" da más con las mismas opciones, sin repetir las ya enseñadas mientras queden otras. Puede pulsarlo cualquiera; deja de valer al reiniciar el bot. Antes de cada composición salen unos dados durante unos tres segundos (`assets/dados.gif`). En `/compo-double`, el tier y `evitar` valen para las dos composiciones; lo demás, para una al menos.
 
@@ -103,6 +105,8 @@ La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, 
 La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar, repetir y parar, que hace lo mismo que `/stop`. Cada pulsación en Repetir cambia entre la canción, la cola y nada. Solo puede usarlos quien esté en el mismo canal de voz.
 
 La radio usa los mixes de YouTube, no repite las últimas 200 canciones y separa las del mismo artista. Lo que se pide con `/play` suena antes que sus recomendaciones. Mientras se repite la cola, la radio no busca canciones nuevas, y poner una radio quita la repetición.
+
+Con `/canalcomandos` eliges el único canal donde valen los comandos. Los que configuran canales funcionan en cualquiera, para que no te quedes sin poder cambiarlo.
 
 Con `/canalmusica` eliges el único canal de texto donde valen los comandos de música; en los demás, el bot dice cuál es y solo lo ve quien usó el comando. Puede ser el chat de un canal de voz. Si ya hay música sonando, la tarjeta pasa al canal nuevo. Ahí el bot necesita Ver canal, Enviar mensajes, Insertar enlaces y Leer el historial de mensajes.
 
