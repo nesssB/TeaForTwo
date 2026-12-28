@@ -1,5 +1,6 @@
 import { type Client, Events, type MessageCreateOptions, PermissionFlagsBits, type SendableChannels, type VoiceBasedChannel } from 'discord.js';
 import { LavalinkManager, type Player, type RepeatMode, type SearchResult, type Track, type UnresolvedTrack } from 'lavalink-client';
+import type { Alerts } from '../alerts.js';
 import type { Config } from '../config.js';
 import type { Store } from '../db/store.js';
 import { translator } from '../i18n/index.js';
@@ -10,6 +11,10 @@ import { artistTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, 
 const LEAVE_AFTER_MS = 120_000;
 /** Canciones que puede pedir la gente; las de la radio no cuentan. */
 export const MAX_QUEUE = 500;
+
+function isFromYouTube(track: Track | UnresolvedTrack | null): boolean {
+  return track?.info.sourceName === 'youtube';
+}
 
 /** Reproduce música con Lavalink. Sale del canal de voz si se queda solo o sin canciones. */
 export class Music {
@@ -27,6 +32,7 @@ export class Music {
     private readonly client: Client,
     private readonly store: Store,
     { host, port, password }: Config['lavalink'],
+    private readonly alerts: Pick<Alerts, 'ok' | 'fail'>,
   ) {
     this.manager = new LavalinkManager({
       nodes: [{ id: 'main', host, port, authorization: password, retryAmount: Infinity, retryDelay: 10_000 }],
@@ -42,18 +48,30 @@ export class Music {
 
     client.on('raw', (packet) => void this.manager.sendRawData(packet).catch(console.error));
     client.on(Events.VoiceStateUpdate, (_before, after) => this.leaveIfAlone(after.guild.id));
-    this.manager.nodeManager.on('connect', () => console.log('Lavalink conectado.'));
-    this.manager.nodeManager.on('error', (_node, error) => console.error('Lavalink no responde:', error.message));
+    this.manager.nodeManager.on('connect', () => {
+      console.log('Lavalink conectado.');
+      void alerts.ok('lavalink');
+    });
+    this.manager.nodeManager.on('error', (_node, error) => {
+      console.error('Lavalink no responde:', error.message);
+      void alerts.fail('lavalink', error);
+    });
     this.manager.on('playerDestroy', (player) => {
       this.clearAloneTimer(player.guildId);
       this.cards.retire(player.guildId);
     });
-    this.manager.on('queueEnd', (player) => {
+    // Al acabar la última canción solo llega queueEnd.
+    const finished = (track: Track | UnresolvedTrack | null, payload: object) => {
+      if ('reason' in payload && payload.reason === 'finished' && isFromYouTube(track)) void alerts.ok('youtube');
+    };
+    this.manager.on('queueEnd', (player, track, payload) => {
+      finished(track, payload);
       this.failing.delete(player);
       player.repeatMode = 'off';
       this.cards.retire(player.guildId);
     });
-    this.manager.on('trackEnd', (player) => {
+    this.manager.on('trackEnd', (player, track, payload) => {
+      finished(track, payload);
       if (this.failing.delete(player)) player.repeatMode = 'queue';
     });
     this.manager.on('playerPaused', (player) => this.refreshCard(player));
@@ -66,10 +84,14 @@ export class Music {
       if (radio) remember(radio, track);
       this.keepRadioGoing(player);
     });
-    this.manager.on('trackStuck', (player) => this.dropFromRepeat(player));
+    this.manager.on('trackStuck', (player, track, { thresholdMs }) => {
+      this.dropFromRepeat(player);
+      if (isFromYouTube(track)) void alerts.fail('youtube', new Error(`La canción se ha quedado parada ${thresholdMs} ms`));
+    });
     this.manager.on('trackError', (player, track, payload) => {
       this.dropFromRepeat(player);
       console.error('Error al reproducir:', payload.exception);
+      if (isFromYouTube(track)) void alerts.fail('youtube', payload.exception);
       const t = translator(this.store.guild(player.guildId).locale);
       this.say(player, { content: t('music.trackFailed', { title: shortTitle(track?.info.title ?? '?') }) });
     });
@@ -143,6 +165,8 @@ export class Music {
       return { ...result, tracks: added, artist: artist?.name };
     } catch (error) {
       if (idle()) await player.destroy().catch(console.error);
+      // Un enlace puede fallar por sí mismo; una búsqueda, no.
+      if (this.ready && !/^https?:/i.test(query)) void this.alerts.fail('youtube', error);
       throw error;
     }
   }

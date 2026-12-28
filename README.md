@@ -117,6 +117,16 @@ YouTube no ofrece una forma oficial de hacer esto y a veces cambia algo que lo r
 
 La versión del plugin es de desarrollo porque con la última publicada (1.18.2) YouTube no suena.
 
+## Avisos de fallos
+
+Si algo deja de funcionar, el bot escribe por privado a quien creó la aplicación en Discord Developers, y otra vez cuando se arregla. Avisa cuando:
+
+- fallan tres canciones de YouTube seguidas,
+- Lavalink lleva unos cinco minutos sin responder,
+- falla cuatro veces seguidas la lectura de los parches, o dos la de TFTactics, que solo se lee cuando alguien usa `/compo`.
+
+De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un servidor con el bot y permitir los mensajes privados de sus miembros.
+
 ## Seguridad
 
 - **Bot privado.** En Discord Developers, con cada aplicación: en Installation pon Install Link en None y guarda; después, en Bot, desactiva Public Bot. Así solo tú puedes añadirlo a un servidor.

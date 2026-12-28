@@ -1,5 +1,6 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { Cooldown } from './commands/cooldown.js';
+import { Alerts, sendToOwner } from './alerts.js';
 import { handleCompButton } from './commands/compButton.js';
 import { commandData, commands, handleCommand } from './commands/index.js';
 import { handleMusicButton } from './commands/musicButtons.js';
@@ -22,10 +23,14 @@ async function main(): Promise<void> {
     // Nadie puede usar el bot para mencionar a otras personas.
     allowedMentions: { parse: [], repliedUser: false },
   });
-  const music = new Music(client, store, config.lavalink);
-  const fetchPatch = reuseForAMinute(fetchLatestPatch);
+  const alerts = new Alerts(async (embed) => {
+    if (!client.isReady()) throw new Error('El bot no está conectado a Discord');
+    await sendToOwner(client, embed);
+  });
+  const music = new Music(client, store, config.lavalink, alerts);
+  const fetchPatch = reuseForAMinute(alerts.watch('patches', fetchLatestPatch));
   const cooldown = new Cooldown();
-  const comps = new CompSource(store, fetchComps);
+  const comps = new CompSource(store, alerts.watch('comps', fetchComps));
   const watcher = new PatchWatcher(store, fetchPatch, new DiscordPublisher(client));
 
   client.on(Events.Error, (error) => console.error('Error de Discord:', error));

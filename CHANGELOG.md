@@ -7,7 +7,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### Para la 0.2.0
 
 - [ ] Composiciones: guardar favoritas para volver a sacarlas.
-- [ ] Mantenimiento: avisar a quien administra el bot si algo se rompe, como YouTube o TFTactics.
 
 ### Para la 0.3.0
 
@@ -43,6 +42,10 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - `/radio` es más variada: entre dos canciones del mismo artista pone al menos dos de otros.
 - `/radio-artista` pone solo canciones de un artista.
 - `/repite` y el botón Repetir de la tarjeta repiten la canción que suena o toda la cola.
+
+### ⬡ Mantenimiento
+
+- El bot avisa por privado a quien lo administra si falla YouTube, Lavalink, TFTactics o la web de parches, y también cuando se arregla.
 
 ## [0.1.0] - 2026-12-27
 
