@@ -6,6 +6,7 @@ import { ApplicationCommandOptionType, ChannelType, Collection, DiscordjsErrorCo
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cooldown } from '../src/commands/cooldown.js';
 import { commandData, commands, handleCommand } from '../src/commands/index.js';
+import { completeListName } from '../src/commands/lists.js';
 import { loadConfig } from '../src/config.js';
 import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
@@ -32,13 +33,16 @@ const moveCard = vi.fn();
 const remove = vi.fn();
 const repeat = vi.fn();
 const addArtist = vi.fn();
+const enqueueSongs = vi.fn();
 let artists: string[] | null;
-const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn() };
+const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn(), seek: vi.fn() };
 let paused: boolean;
 let waiting: { info: { title: string; duration: number } }[];
 /** Canal de voz en el que ya está el bot; null si no hay música. */
 let playingIn: string | null;
 let lavalinkReady: boolean;
+let seekable: boolean;
+let songs: string[];
 let room: number;
 
 beforeEach(() => {
@@ -53,6 +57,8 @@ beforeEach(() => {
   waiting = [1, 2].map((n) => ({ info: { title: `Canción ${n}`, duration: 61_000 } }));
   playingIn = null;
   lavalinkReady = true;
+  seekable = true;
+  songs = ['a', 'b', 'c'];
   room = 500;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -76,9 +82,11 @@ async function run(
     remove,
     repeat,
     addArtist,
+    enqueueSongs,
+    songs: () => songs,
     radioArtists: () => artists,
     room: () => room,
-    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, repeatMode: 'track', ...controls, skip, destroy } : undefined),
+    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 200_000, isSeekable: seekable } }, tracks: waiting }, paused, repeatMode: 'track', ...controls, skip, destroy } : undefined),
   } as unknown as Music;
   const interaction = {
     commandName,
@@ -430,6 +438,28 @@ describe('música', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it('/siguiente cuela una canción y dice cuándo va a sonar', async () => {
+    expect((await run('/siguiente', { cancion: 'mi canción' }, { voice: 'v' })).text).toContain('Añadida: **Canción**');
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'next');
+    playingIn = 'v';
+    // En estas pruebas se está repitiendo la canción que suena.
+    expect((await run('/siguiente', { cancion: 'mi canción' }, { voice: 'v' })).text).toContain('sonará cuando dejes de repetirla');
+  });
+
+  it('/adelanta va a ese momento, y avisa si no puede', async () => {
+    playingIn = 'v';
+    const seek = async (momento: string) => (await run('/adelanta', { momento }, { voice: 'v' })).text;
+    expect(await seek('1:30')).toContain('**Actual** sigue desde 1:30');
+    await seek('90');
+    await seek('0:01:30');
+    expect(controls.seek.mock.calls).toEqual([[90_000], [90_000], [90_000]]);
+    for (const wrong of ['1:75', 'uno', '-5', '1:2:3:4']) expect(await seek(wrong)).toContain('No entiendo ese momento');
+    expect(await seek('3:20')).toContain('dura 3:20');
+    seekable = false;
+    expect(await seek('1:30')).toContain('directos');
+    expect(controls.seek).toHaveBeenCalledTimes(3);
+  });
+
   it('/radio pide además seguir con canciones parecidas', async () => {
     const { text } = await run('/radio', { cancion: 'mi canción' }, { voice: 'v' });
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'similar');
@@ -480,7 +510,7 @@ it('/pausa y .sigue no repiten lo que ya está hecho', async () => {
 it('/cola enseña diez canciones y cuántas faltan, aunque no estés en el canal de voz', async () => {
   expect((await run('/cola')).text).toContain('No está sonando nada');
   playingIn = 'v';
-  expect((await run('/cola')).text).toContain('Actual · 0:05\\n\\n1. Canción 1 · 1:01\\n2. Canción 2 · 1:01"');
+  expect((await run('/cola')).text).toContain('Actual · 3:20\\n\\n1. Canción 1 · 1:01\\n2. Canción 2 · 1:01"');
   waiting = Array.from({ length: 13 }, (_, i) => ({ info: { title: `C${i + 1}`, duration: 0 } }));
   const { text } = await run('/cola');
   expect(text).toContain('10. C10 · 0:00\\n… y 3 más');
@@ -605,7 +635,7 @@ describe('/canalmusica', () => {
     expect((await run('/canalmusica elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
     const music = commands.filter(({ group }) => group === 'music');
-    expect(music).toHaveLength(13);
+    expect(music).toHaveLength(16);
     for (const command of music) {
       const { text, hidden } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
       expect(text).toContain('tienes que ir a <#42>');
@@ -627,9 +657,81 @@ describe('/canalmusica', () => {
   });
 });
 
+describe('/lista', () => {
+  beforeEach(() => {
+    enqueueSongs.mockReset().mockImplementation(async (_channel, _text, songs: string[]) => songs.length);
+    playingIn = 'v';
+  });
+  const save = (nombre: string, options = {}) => run('/lista guardar', { nombre }, { voice: 'v', admin: false, ...options });
+
+  it('guarda la cola y la pone otro día, aunque el nombre no se escriba igual', async () => {
+    expect((await run('/lista ver')).text).toContain('`/lista guardar`');
+    expect((await save('  Días   de fiesta ')).text).toContain('Guardada la lista **Días de fiesta**. Canciones: 3.');
+    playingIn = null;
+    const { text } = await run('/lista poner', { nombre: 'dias de FIESTA' }, { voice: 'v', user: 'otra' });
+    expect(enqueueSongs).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', ['a', 'b', 'c'], 'otra');
+    expect(text).toContain('Añadida la lista **Días de fiesta**. Canciones: 3.');
+    expect((await run('/lista ver')).text).toContain('**Días de fiesta** · canciones: 3 · de <@u>');
+  });
+
+  it('avisa si no suena nada, si no existe, si no cabe entera o si falla', async () => {
+    playingIn = null;
+    expect((await save('una')).text).toContain('No está sonando nada');
+    playingIn = 'v';
+    await save('una');
+    expect(await run('/lista poner', { nombre: 'dos' }, { voice: 'v' })).toMatchObject({ hidden: true, text: expect.stringContaining('se llame dos') });
+    expect((await run('/lista poner', { nombre: 'una' })).text).toContain('Entra primero');
+    enqueueSongs.mockResolvedValueOnce(2);
+    expect((await run('/lista poner', { nombre: 'una' }, { voice: 'v' })).text).toContain('Añadidas 2 de las 3');
+    enqueueSongs.mockRejectedValueOnce(new Error('caído'));
+    expect((await run('/lista poner', { nombre: 'una' }, { voice: 'v' })).text).toContain('No he podido poner esa lista');
+  });
+
+  it('solo la cambia o la borra quien la guardó, o quien gestiona el servidor', async () => {
+    await save('🎉');
+    expect((await save('🎉', { user: 'otra' })).text).toContain('es de otra persona');
+    expect((await run('/lista borrar', { nombre: '🎉' }, { user: 'otra', admin: false })).text).toContain('es de otra persona');
+    expect((await save('🎉', { user: 'jefa', admin: true })).text).toContain('Actualizada');
+    expect(store.songList('g', '🎉')?.userId).toBe('u');
+    expect(store.songList('otro servidor', '🎉')).toBeUndefined();
+    expect((await run('/lista borrar', { nombre: '🎉' }, { admin: false })).text).toContain('Borrada');
+    expect(store.songLists('g')).toEqual([]);
+  });
+
+  it('suma la canción que suena, sin repetirla ni pasarse', async () => {
+    await save('una');
+    const add = (options = {}) => run('/lista añadir', { nombre: 'una' }, { voice: 'v', admin: false, ...options });
+    expect((await add()).text).toContain('ya está en la lista una');
+    songs = ['d', 'e'];
+    expect((await add({ user: 'otra' })).text).toContain('es de otra persona');
+    expect((await add()).text).toContain('Sumada **Actual** a la lista **una**. Canciones: 4.');
+    expect(store.songList('g', 'una')?.songs).toEqual(['a', 'b', 'c', 'd']);
+    store.saveSongList('g', { name: 'una', userId: 'u', songs: Array(500).fill('x') });
+    expect((await add()).text).toContain('ya tiene 500 canciones');
+    expect((await run('/lista añadir', { nombre: 'nada' }, { voice: 'v' })).text).toContain('se llame nada');
+  });
+
+  it('caben 25, y al escribir propone las que encajan', async () => {
+    for (let i = 1; i <= 25; i++) store.saveSongList('g', { name: `${'*'.repeat(47)} ${i}`, userId: 'u', songs: ['a'] });
+    expect((await save('otra')).text).toContain('Ya hay 25 listas');
+    // También caben en una tarjeta con los nombres más largos.
+    expect((await run('/lista ver')).hidden).toBe(false);
+    store.saveSongList('g', { name: 'Fiesta de Ana', userId: 'u', songs: ['a'] });
+    const propose = async (written: string, commandName = 'dev-lista') => {
+      const respond = vi.fn();
+      const interaction = { isAutocomplete: () => true, inCachedGuild: () => true, guildId: 'g', commandName, options: { getFocused: () => written }, respond };
+      await completeListName(interaction as unknown as Interaction, { store, prefix: 'dev-' });
+      return respond.mock.lastCall?.[0];
+    };
+    expect(await propose('ana')).toEqual([{ name: 'Fiesta de Ana', value: 'Fiesta de Ana' }]);
+    expect(await propose('')).toHaveLength(25);
+    expect(await propose('ana', 'lista')).toBeUndefined();
+  });
+});
+
 it('/ayuda cabe en los límites de Discord', async () => {
-  const { answer } = await run('/ayuda');
+  const { answer, text } = await run('/dev-ayuda', {}, { prefix: 'dev-' });
   const { fields } = answer!.embeds![0]!.data;
-  expect(fields).toHaveLength(3);
+  for (const { name } of commands) expect(text).toContain(`/dev-${name}`);
   for (const { value } of fields) expect(value.length).toBeLessThanOrEqual(1024);
 });

@@ -66,16 +66,23 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
 | `/objeto <nombre>` | Ficha de un objeto: qué hace y su receta. De un componente, lo que se fabrica con él |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
+| `/siguiente <cancion>` | Cuela una canción para que suene justo después de la que está puesta. Si el enlace es de una lista, solo cuela una |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
 | `/radio-añadir <artista>` | Suma otro artista a la radio de artista que está puesta, hasta ocho. Las canciones van alternando entre todos |
 | `/salta` | Pasa a la siguiente canción |
+| `/adelanta <momento>` | Va a ese momento de la canción que suena, como `1:30` o `90` (segundos). También vale para volver atrás. En los directos no se puede |
 | `/pausa` y `/sigue` | Pausan la música y la reanudan |
 | `/cola` | Muestra la canción que suena y las diez siguientes |
 | `/volumen [nivel]` | Cambia el volumen, de 0 a 100, que se recuerda para la próxima vez; sin número, dice cuál es |
 | `/quita <numero>` | Quita de la cola la canción que tiene ese número en `/cola` |
 | `/mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual |
 | `/repite <modo>` | Repite la canción que suena o toda la cola, o deja de repetir. Al repetir la cola, cada canción que acaba vuelve al final |
+| `/lista guardar <nombre>` | Guarda con ese nombre la canción que suena y las que esperan. Si la lista ya es tuya, la actualiza |
+| `/lista añadir <nombre>` | Suma la canción que suena al final de esa lista, si no estaba ya. Solo quien la guardó o quien tenga Gestionar servidor |
+| `/lista poner <nombre>` | Añade a la cola las canciones de esa lista. Puede ponerla cualquiera |
+| `/lista ver` | Muestra las listas del servidor, cuántas canciones tienen y de quién son |
+| `/lista borrar <nombre>` | Borra una lista. Solo quien la guardó o quien tenga Gestionar servidor |
 | `/stop` | Quita la música y sale del canal de voz |
 | `/parche` | Muestra el último parche de TFT |
 | `/canalparches elegir` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
@@ -121,6 +128,8 @@ La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, 
 
 La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar, repetir y parar, que hace lo mismo que `/stop`. Cada pulsación en Repetir cambia entre la canción, la cola y nada. Solo puede usarlos quien esté en el mismo canal de voz.
 
+Las listas de `/lista` son del servidor, hasta 25, con 500 canciones como mucho cada una. Al guardar no entran las que ya han sonado. Al escribir el nombre salen las que hay para elegir.
+
 La radio usa los mixes de YouTube, no repite las últimas 200 canciones y separa las del mismo artista. Lo que se pide con `/play` suena antes que sus recomendaciones. Mientras se repite la cola, la radio no busca canciones nuevas, y poner una radio quita la repetición.
 
 Con `/canalcomandos` eliges el único canal donde valen los comandos. Los que configuran canales funcionan en cualquiera, para que no te quedes sin poder cambiarlo.
@@ -158,7 +167,7 @@ De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un 
 
 La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
 
-Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido, y los retos que ha cumplido cada una; no guarda lo que escriben.
+Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido, los retos que ha cumplido cada una y las listas de canciones que ha guardado, con su nombre; no guarda nada más de lo que escriben.
 
 ## Desarrollo
 

@@ -4,11 +4,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ## TO-DO
 
-### Para la 0.3.0
-
-- [ ] `/siguiente`: colar una canción para que suene justo después de la que está puesta.
-- [ ] Listas del servidor: guardar la cola con un nombre y ponerla otro día.
-
 ### Para la 0.4.0
 
 - [ ] Avisar, en el hilo del parche, de las composiciones que entran o salen de S y A.
@@ -16,6 +11,8 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
 - [ ] Sprites nuevos para la animación de los dados.
 - [ ] `/letra`: la letra de la canción que suena.
+- [ ] `/anterior`: volver a la canción que acaba de sonar.
+- [ ] `/efecto`: nightcore, más graves o cámara lenta.
 - [ ] Las canciones y artistas más escuchados del mes en el servidor.
 
 ### Para la 0.5.0
@@ -39,6 +36,12 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - `/campeon` enseña el coste, los rasgos y la habilidad de un campeón.
 - `/objeto` enseña qué hace un objeto y su receta o, si es un componente, lo que se fabrica con él.
+
+### ⬡ Música
+
+- `/siguiente` cuela una canción para que suene justo después de la que está puesta.
+- `/lista` guarda la cola con un nombre para ponerla otro día. Las listas son del servidor: cualquiera puede ponerlas. Con `/lista añadir` se suma la canción que suena.
+- `/adelanta` va a un momento de la canción que suena, como `1:30`.
 
 ### ⬡ Mantenimiento
 
