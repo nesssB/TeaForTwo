@@ -16,7 +16,7 @@ const english = {
     DA_Elise19: { name: 'Elise' },
   },
   traits: { DA_KDA19: { name: 'K/DA' }, DA_TrueDamage19: { name: 'True Damage' } },
-  items: { DA_BlueBuff: { name: 'Blue Buff' }, DA_VoidStaff: { name: 'Void Staff' } },
+  items: { DA_BlueBuff: { name: 'Blue Buff' }, DA_VoidStaff: { name: 'Void Staff' }, DA_KDA19_Emblem: { name: 'K/DA Emblem' } },
 };
 
 const cluster = (name: string, levelling: string, extra = {}) => ({
@@ -78,6 +78,24 @@ describe('MetaTFT', () => {
       { unit: 'DA_19_Ahri', buildName: ['DA_BlueBuff', 'DA_BlueBuff', 'DA_Nuevo'], count: 500 },
     ];
     expect(read({ 1: cluster('DA_19_Ahri', 'Fast 8', { builds }) }, { 1: places(1, 2) }).comps[0]!.builds).toEqual([]);
+  });
+
+  it('si faltan partidas, pone los objetos más usados con ese campeón en otras composiciones', () => {
+    const build = (count: number, ...buildName: string[]) => cluster('DA_19_Ahri', 'Fast 8', { builds: [{ unit: 'DA_19_Ahri', buildName, count }] });
+    const list = read(
+      {
+        1: build(20, 'DA_BlueBuff', 'DA_BlueBuff', 'DA_BlueBuff'),
+        2: build(300, 'DA_BlueBuff', 'DA_BlueBuff', 'DA_VoidStaff'),
+        3: build(400, 'DA_BlueBuff', 'DA_VoidStaff', 'DA_VoidStaff'),
+        4: build(900, 'DA_BlueBuff', 'DA_VoidStaff', 'DA_KDA19_Emblem'),
+      },
+      { 1: places(1, 1), 2: places(1, 2), 4: places(1, 3) },
+    );
+    expect(list.comps.map(({ builds }) => builds![0]!.items)).toEqual([
+      ['Blue Buff', 'Void Staff', 'Void Staff'],
+      ['Blue Buff', 'Blue Buff', 'Void Staff'],
+      ['Blue Buff', 'Void Staff', 'K/DA Emblem'],
+    ]);
   });
 
   it('avisa si los datos no encajan o han cambiado', () => {

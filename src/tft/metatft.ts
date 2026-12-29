@@ -67,20 +67,28 @@ export function parseMeta(data: Data, stats: Stats, english: EnglishNames): Comp
     return name;
   };
   const champion = (id: string) => nameOf(id, ['champions']);
+  // Las "_HeroAugment" solo sirven si en la partida sale un aumento concreto.
+  const clusters = Object.entries(data.results.data.cluster_details).filter(([, { name_string }]) => !name_string.includes('_HeroAugment'));
+  // Algunas son de un objeto suelto o llevan uno que falta en los datos de Riot: no sirven de recomendación.
+  const reliable = clusters
+    .flatMap(([cluster, { builds }]) => builds.map((build) => ({ ...build, cluster })))
+    .filter(({ count, buildName }) => count >= MIN_BUILD_GAMES && buildName.length === 3 && buildName.every((id) => english.items[id]?.name));
+  // La más usada en otras composiciones. Sin emblemas, que dependen de los rasgos de cada una.
+  const usual = (unit: string) =>
+    reliable.filter((build) => build.unit === unit && !build.buildName.some((id) => id.endsWith('_Emblem'))).sort((a, b) => b.count - a.count)[0];
 
   const comps: Comp[] = [];
   for (const { cluster, places } of stats.results) {
-    const details = data.results.data.cluster_details[cluster];
     // También viene el total de partidas y las que no encajan en ninguna composición.
-    // Las "_HeroAugment" solo sirven si en la partida sale un aumento concreto.
-    if (!details || details.name_string.includes('_HeroAugment')) continue;
+    const details = clusters.find(([id]) => id === cluster)?.[1];
+    if (!details) continue;
     const { games, average } = readPlaces(places);
     const tier = TIERS.find(([, limit]) => average <= limit)?.[0];
     if (!tier || games < MIN_GAMES) continue;
-    const builds: Build[] = details.builds
-      // Algunas son de un objeto suelto o llevan uno que falta en los datos de Riot: no sirven de recomendación.
-      .filter(({ count, buildName }) => count >= MIN_BUILD_GAMES && buildName.length === 3 && buildName.every((id) => english.items[id]?.name))
-      .map(({ unit, buildName }) => ({ champion: champion(unit), items: buildName.map((id) => nameOf(id, ['items'])) }));
+    const builds: Build[] = details.builds.flatMap(({ unit }) => {
+      const build = reliable.find((other) => other.cluster === cluster && other.unit === unit) ?? usual(unit);
+      return build ? [{ champion: champion(unit), items: build.buildName.map((id) => nameOf(id, ['items'])) }] : [];
+    });
     comps.push({
       name: split(details.name_string).map((id) => nameOf(id, ['champions', 'traits'])).join(' '),
       tier,

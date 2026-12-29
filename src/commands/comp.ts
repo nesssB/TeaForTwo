@@ -1,8 +1,8 @@
-import type { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { type EmbedBuilder, MessageFlags, type SlashCommandBuilder } from 'discord.js';
 import type { MessageKey, Translate } from '../i18n/index.js';
-import type { CompFilter, CompSource } from '../tft/comps.js';
+import type { CompFilter, CompSource, SourceName } from '../tft/comps.js';
 import { translateName } from '../tft/riotNames.js';
-import { compEmbed, plainText } from '../ui.js';
+import { compEmbed, plainText, SOURCES } from '../ui.js';
 import { withAgain } from './compButton.js';
 import { rollDice } from './dice.js';
 import { type Command, type Context, UserError } from './types.js';
@@ -34,7 +34,7 @@ function filterOptions(builder: SlashCommandBuilder, t: Translate) {
     .addStringOption((option) => option.setName('evitar').setDescription(t('option.avoid')).setMaxLength(100));
 }
 
-async function readFilter({ interaction, comps }: Context): Promise<CompFilter> {
+async function readFilter({ interaction }: Context, comps: CompSource): Promise<CompFilter> {
   const text = (name: string) => interaction.options.getString(name)?.trim() || undefined;
   const written = text('evitar');
   const avoid = written ? await comps.readAvoid(written).catch(failed) : undefined;
@@ -106,12 +106,13 @@ function compCommand(name: string, help: MessageKey, search: CompSearch): Comman
     options: filterOptions,
     slow: true,
     async run(context) {
-      const { comps, reply, settings, t } = context;
-      const filter = await readFilter(context);
+      const { interaction, reply, settings, store, t } = context;
+      const comps = context.comps[store.compSource(interaction.user.id)];
+      const filter = await readFilter(context, comps);
       const answer = await search({ comps, locale: settings.locale, t }, filter);
       await rollDice(t, reply);
       // attachments: [] quita el GIF.
-      await reply({ ...withAgain(answer, search, filter), attachments: [] });
+      await reply({ ...withAgain(answer, { comps, search, filter }), attachments: [] });
     },
   };
 }
@@ -122,8 +123,8 @@ const topCommand: Command = {
   name: 'top-compo',
   help: 'help.top-compo',
   slow: true,
-  async run({ metaComps, reply, settings: { locale }, t }) {
-    const best = await metaComps.best(TOP).catch(failed);
+  async run({ comps, reply, settings: { locale }, t }) {
+    const best = await comps.metatft.best(TOP).catch(failed);
     await reply({
       content: t('comp.top', { count: best.length }),
       embeds: best.map((comp, i) => compEmbed(t, locale, comp).setAuthor({ name: t('comp.rank', { number: i + 1 }) })),
@@ -131,8 +132,29 @@ const topCommand: Command = {
   },
 };
 
+const sourceCommand: Command = {
+  name: 'fuente',
+  help: 'help.fuente',
+  options: (builder, t) =>
+    builder.addStringOption((option) =>
+      option
+        .setName('web')
+        .setDescription(t('option.source'))
+        .addChoices(Object.entries(SOURCES).map(([value, { name }]) => ({ name, value }))),
+    ),
+  async run({ interaction, store, t }) {
+    const userId = interaction.user.id;
+    const wanted = interaction.options.getString('web') as SourceName | null;
+    if (wanted) store.setCompSource(userId, wanted);
+    const { name } = SOURCES[store.compSource(userId)];
+    // Es cosa de cada persona: no hace falta que lo vean las demás.
+    await interaction.reply({ content: t(wanted ? 'comp.sourceSet' : 'comp.sourceNow', { source: name }), flags: MessageFlags.Ephemeral });
+  },
+};
+
 export const compCommands: Command[] = [
   compCommand('compo', 'help.compo', searchComps),
   compCommand('compo-double', 'help.compo-double', searchPair),
   topCommand,
+  sourceCommand,
 ];

@@ -62,7 +62,7 @@ type Values = Record<string, string | number>;
 async function run(
   command: string,
   values: Values = {},
-  { guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
+  { guild = true, user = 'u', admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
 ) {
   const [commandName, subcommand] = command.slice(1).split(' ');
   const send = vi.fn().mockResolvedValue({ id: 'm' });
@@ -83,7 +83,7 @@ async function run(
     commandName,
     guildId: 'g',
     channelId,
-    user: { id: 'u' },
+    user: { id: user },
     client: { user: {} },
     member: { voice: { channel: voiceChannel } },
     memberPermissions: { has: () => admin },
@@ -105,7 +105,8 @@ async function run(
     followUp: vi.fn(async (_content: unknown) => {}),
   };
   await handleCommand(interaction as unknown as Interaction, {
-    store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), metaComps: new CompSource(store, fetchMeta, Date.now, 'metatft'), music, cooldown, prefix,
+    store, fetchPatch, checkPatches, music, cooldown, prefix,
+    comps: { tftactics: new CompSource(store, fetchComps), metatft: new CompSource(store, fetchMeta, Date.now, 'metatft') },
   });
   const answers = [interaction.reply, interaction.editReply, interaction.followUp].flatMap((call) => call.mock.calls.map(([content]) => content));
   const [answer] = answers.filter((content) => !(content as { files?: unknown })?.files) as { flags?: number; embeds?: { data: { fields: { value: string }[] } }[] }[];
@@ -225,6 +226,23 @@ describe('comandos', () => {
     expect(embeds[0]).toMatchObject({ author: { name: 'N.º 1' }, description: expect.stringMatching(/Puesto medio: 4,09\nParche 19\.2b, según \[MetaTFT\]/) });
     expect(text).toContain('Las 3 composiciones');
     expect(text).toContain('023f0000000000000000000000000000TFTSet19');
+  });
+
+  it('/fuente cambia la web de cada persona sin tocar la de las demás', async () => {
+    const list = (name: string) => ({ patch: '19.2b', comps: [{ name, tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: [] }], names: ['Annie'] });
+    fetchComps.mockResolvedValue(list('De TFTactics'));
+    fetchMeta.mockResolvedValue(list('De MetaTFT'));
+    expect((await run('/fuente')).text).toContain('salen de **TFTactics**');
+    const { text, hidden } = await run('/fuente', { web: 'metatft' });
+    expect(text).toContain('salen ahora de **MetaTFT**');
+    expect(hidden).toBe(true);
+    expect((await run('/fuente')).text).toContain('salen de **MetaTFT**');
+    const mine = await run('/compo');
+    expect(mine.text).toContain('De MetaTFT (tier S)');
+    expect(mine.text).toContain('según [MetaTFT]');
+    expect((await run('/compo', {}, { user: 'otra' })).text).toContain('De TFTactics (tier S)');
+    await run('/fuente', { web: 'tftactics' });
+    expect((await run('/compo')).text).toContain('De TFTactics (tier S)');
   });
 
   it('/top-compo avisa si no puede leer MetaTFT', async () => {

@@ -143,8 +143,11 @@ export function againButton(label: string, id: string): ActionRowBuilder<ButtonB
   );
 }
 
-/** Cómo se cita cada fuente. */
-const SOURCES: Record<SourceName, string> = { tftactics: `[TFTactics](${COMPS_URL})`, metatft: `[MetaTFT](${META_URL})` };
+/** Las webs de las que salen las composiciones. */
+export const SOURCES: Record<SourceName, { name: string; url: string }> = {
+  tftactics: { name: 'TFTactics', url: COMPS_URL },
+  metatft: { name: 'MetaTFT', url: META_URL },
+};
 
 /** "**Ahri**: Guantelete enjoyado, Diente de Nashor ×2" */
 function buildLine({ champion, items }: Build, translate: (name: string) => string): string {
@@ -159,10 +162,11 @@ export function compEmbed(t: Translate, locale: string, comp: PickedComp): Embed
   const translate = (kind: NameKind) => (name: string) => translateName(comp.translations, locale, kind, name);
   const code = comp.code ? `\`\`\`\n${comp.code}\n\`\`\`${t('comp.how')}` : t('comp.noCode');
   const average = comp.average?.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const { name, url } = SOURCES[comp.source];
   const about = [
     comp.style && `**${escapeMarkdown(comp.style)}**`,
     average && t('comp.average', { average }),
-    `${t('comp.source', { patch: comp.patch })} ${SOURCES[comp.source]}`,
+    `${t('comp.source', { patch: comp.patch })} [${name}](${url})`,
   ];
   const embed = new EmbedBuilder()
     .setColor(comp.tier === 'S' ? COLORS.accent : COLORS.primary)

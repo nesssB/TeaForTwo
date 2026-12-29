@@ -3,15 +3,14 @@ import type { GuildSettings, Store } from '../db/store.js';
 import type { MessageKey, Translate } from '../i18n/index.js';
 import type { Music } from '../music/music.js';
 import type { Cooldown } from './cooldown.js';
-import type { CompSource } from '../tft/comps.js';
+import type { CompSource, SourceName } from '../tft/comps.js';
 import type { FetchPatch } from '../tft/patchWatcher.js';
 
 export interface Services {
   store: Store;
   fetchPatch: FetchPatch;
-  comps: CompSource;
-  /** Las de MetaTFT, que dan el puesto medio. */
-  metaComps: CompSource;
+  /** Las composiciones de cada web. */
+  comps: Record<SourceName, CompSource>;
   music: Music;
   cooldown: Cooldown;
   /** Lo que va delante del nombre de cada comando: "" en el bot estable, "dev-" en el de pruebas. */

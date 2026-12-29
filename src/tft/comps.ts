@@ -97,11 +97,13 @@ function findNames(search: string, kind: NameKind, names: string[], translations
 
 /** De dónde sale una lista. */
 export type SourceName = 'tftactics' | 'metatft';
+/** La de quien no ha elegido ninguna. */
+export const DEFAULT_SOURCE: SourceName = 'tftactics';
 
 const DAY = 24 * 60 * 60_000;
 const RETRY = 60 * 60_000;
 /** Súbelo al cambiar lo que se guarda en la lista, para que se vuelva a leer. */
-const FORMAT = 2;
+const FORMAT = 3;
 
 /** Composiciones S y A. Lee la web una vez al día como mucho y, si falla, usa la última lista guardada. */
 export class CompSource {
@@ -112,7 +114,7 @@ export class CompSource {
     private readonly store: Store,
     private readonly fetchComps: () => Promise<CompList>,
     private readonly now = Date.now,
-    private readonly source: SourceName = 'tftactics',
+    private readonly source: SourceName = DEFAULT_SOURCE,
   ) {}
 
   /** Una composición al azar, o null si ninguna cumple el filtro. */

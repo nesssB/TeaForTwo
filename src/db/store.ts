@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { CompList, SourceName } from '../tft/comps.js';
+import { type CompList, DEFAULT_SOURCE, type SourceName } from '../tft/comps.js';
 
 export interface GuildSettings {
   guildId: string;
@@ -46,6 +46,10 @@ export class Store {
         source TEXT PRIMARY KEY,
         value TEXT NOT NULL,
         saved_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS users (
+        user_id TEXT PRIMARY KEY,
+        comp_source TEXT NOT NULL
       )
     `);
     // Columnas que les faltan a las bases de datos de versiones anteriores.
@@ -112,6 +116,16 @@ export class Store {
   setVolume(guildId: string, volume: number): void {
     this.guild(guildId);
     this.db.prepare('UPDATE guilds SET volume = ? WHERE guild_id = ?').run(volume, guildId);
+  }
+
+  /** De qué web quiere esa persona las composiciones. */
+  compSource(userId: string): SourceName {
+    const row = this.db.prepare('SELECT comp_source FROM users WHERE user_id = ?').get(userId);
+    return (row?.comp_source as SourceName | undefined) ?? DEFAULT_SOURCE;
+  }
+
+  setCompSource(userId: string, source: SourceName): void {
+    this.db.prepare('INSERT OR REPLACE INTO users (user_id, comp_source) VALUES (?, ?)').run(userId, source);
   }
 
   wasUpdateAnnounced(guildId: string, key: string): boolean {

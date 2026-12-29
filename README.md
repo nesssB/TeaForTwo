@@ -60,6 +60,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/compo` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
 | `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
+| `/fuente [web]` | Elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
@@ -92,13 +93,13 @@ En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes,
 
 ## Composiciones
 
-Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `/compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que TFTactics recomienda para los carries y el tanque principal, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, las que se lo recomiendan a alguien. `evitar` quita las que llevan ese campeón o tienen activo ese rasgo, pero no sabe qué composición gana a cuál. Es para elegir antes de jugar: Riot no permite herramientas que aconsejen según lo que pasa en la partida. De los dos vale el nombre en español o en inglés, o una parte.
+Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps) o, para quien la elija con `/fuente`, de [MetaTFT](https://www.metatft.com/comps). El botón "Otra" sigue con la web de quien usó el comando. El bot lee cada una como mucho una vez al día, cuando alguien la usa, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que la web recomienda para los campeones principales, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, las que se lo recomiendan a alguien. `evitar` quita las que llevan ese campeón o tienen activo ese rasgo, pero no sabe qué composición gana a cuál. Es para elegir antes de jugar: Riot no permite herramientas que aconsejen según lo que pasa en la partida. De los dos vale el nombre en español o en inglés, o una parte.
 
-`/top-compo` sale de [MetaTFT](https://www.metatft.com/comps), que cuenta en qué puesto acaba cada composición en las partidas clasificatorias del parche, de todos los rangos. También se lee como mucho una vez al día y se guarda. MetaTFT no da tiers: el bot pone S hasta un puesto medio de 4,25 y A hasta 4,5, que es la media de una partida. Los datos son de MetaTFT, que no ofrece una forma oficial de leerlos, así que puede cambiar sin avisar.
+`/top-compo` sale siempre de MetaTFT, que cuenta en qué puesto acaba cada composición en las partidas clasificatorias del parche, de todos los rangos. MetaTFT no da tiers: el bot pone S hasta un puesto medio de 4,25 y A hasta 4,5, que es la media de una partida. Si con una composición hay pocas partidas para fiarse de los objetos de un campeón, enseña los que más se usan con él en otras. Los datos son de MetaTFT, que no ofrece una forma oficial de leerlos, así que puede cambiar sin avisar.
 
 Las dos webs están en inglés. Los nombres de objetos y rasgos en español son los oficiales de Riot, leídos de [Data Dragon](https://developer.riotgames.com/docs/tft) a la vez que la lista; si falta alguno, sale en inglés.
 
-Los estilos son los de TFTactics. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
+Los estilos son los de TFTactics, también para las de MetaTFT. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 
 El código lo genera el bot en `src/tft/planner.ts` con el número de cada campeón. Esos números cambian con cada set: al salir uno nuevo hay que actualizar `SET` y `UNITS`. Mientras tanto, `/compo` funciona sin código.
 
@@ -145,7 +146,7 @@ De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un 
 
 La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
 
-Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones. No guarda nada de las personas ni lo que escriben.
+Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido; no guarda lo que escriben.
 
 ## Desarrollo
 
