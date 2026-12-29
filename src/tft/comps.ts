@@ -15,6 +15,8 @@ export interface Comp {
   traits: string[];
   /** Objetos recomendados para los carries y el tanque principal. No está en las listas guardadas por versiones anteriores. */
   builds?: Build[];
+  /** Puesto medio en que acaba, del 1 al 8. Solo lo da MetaTFT. */
+  average?: number;
 }
 
 export interface Build {
@@ -54,7 +56,7 @@ function styleKey(style: string): string {
   return nameKey(style).replace(/^(slow|re)?roll/, 'reroll').replace('estandar', 'standard');
 }
 
-function isSlowRoll(style: string): boolean {
+export function isSlowRoll(style: string): boolean {
   return styleKey(style).startsWith('reroll');
 }
 
@@ -64,7 +66,7 @@ function hasStyle(comp: Comp, style: string): boolean {
   return Boolean(key && wanted) && (key === wanted || (!/\d/.test(wanted) && key!.startsWith(wanted)));
 }
 
-export type PickedComp = Comp & Pick<CompList, 'patch' | 'translations'> & { code: string | null };
+export type PickedComp = Comp & Pick<CompList, 'patch' | 'translations'> & { code: string | null; source: SourceName };
 
 export interface CompPair {
   first: PickedComp;
@@ -83,6 +85,9 @@ function itemsOf(comp: Comp): string[] {
   return comp.builds?.flatMap((build) => build.items) ?? [];
 }
 
+/** Cuántos repartos se prueban al azar para quedarse con el mejor. Con ocho personas tarda pocos milisegundos. */
+const DEALS = 300;
+
 /** Las palabras que se prueban juntas al leer varios nombres seguidos; el más largo tiene cuatro. */
 const MAX_WORDS = 5;
 
@@ -93,10 +98,15 @@ function findNames(search: string, kind: NameKind, names: string[], translations
   return names.filter((name) => written(name).some((text) => found.includes(text)));
 }
 
+/** De dónde sale una lista. */
+export type SourceName = 'tftactics' | 'metatft';
+/** La de quien no ha elegido ninguna. */
+export const DEFAULT_SOURCE: SourceName = 'tftactics';
+
 const DAY = 24 * 60 * 60_000;
 const RETRY = 60 * 60_000;
 /** Súbelo al cambiar lo que se guarda en la lista, para que se vuelva a leer. */
-const FORMAT = 2;
+const FORMAT = 3;
 
 /** Composiciones S y A. Lee la web una vez al día como mucho y, si falla, usa la última lista guardada. */
 export class CompSource {
@@ -107,6 +117,7 @@ export class CompSource {
     private readonly store: Store,
     private readonly fetchComps: () => Promise<CompList>,
     private readonly now = Date.now,
+    private readonly source: SourceName = DEFAULT_SOURCE,
   ) {}
 
   /** Una composición al azar, o null si ninguna cumple el filtro. */
@@ -124,6 +135,13 @@ export class CompSource {
     const picked: PickedComp[] = [];
     while (picked.length < count && left.length > 0) picked.push(...left.splice(Math.floor(random() * left.length), 1));
     return { picked, total: matching.length };
+  }
+
+  /** Las que acaban en mejor puesto medio, de mejor a peor. Solo con una fuente que lo dé. */
+  async best(count: number): Promise<PickedComp[]> {
+    const list = await this.list();
+    const ranked = list.comps.filter(({ average }) => average !== undefined).sort((a, b) => a.average! - b.average!);
+    return ranked.slice(0, count).map((comp) => this.complete(comp, list));
   }
 
   /**
@@ -157,6 +175,41 @@ export class CompSource {
     const fresh = best.filter((_pair, i) => counts[i] === Math.min(...counts));
     const pair = fresh[Math.floor(random() * fresh.length)];
     return pair ? { ...pair, total: best.length } : null;
+  }
+
+  /**
+   * Una composición distinta para cada persona, con los menos campeones repetidos que encuentre y, a igualdad, con
+   * las menos ya enseñadas. Si no hay para todas, da las que haya. `shared` son los campeones que se repiten.
+   */
+  async pickDeal(people: number, filter: CompFilter = {}, random = Math.random): Promise<{ picked: PickedComp[]; shared: string[]; total: number }> {
+    const { matching } = await this.candidates(filter);
+    const { seen = [] } = filter;
+    const any = <T>(list: T[]) => list[Math.floor(random() * list.length)]!;
+    const deal = () => {
+      const picked: PickedComp[] = [];
+      const used = new Map<string, number>();
+      while (picked.length < Math.min(people, matching.length)) {
+        const left = matching.filter((comp) => !picked.includes(comp));
+        const costs = left.map(({ champions }) => champions.reduce((sum, champion) => sum + (used.get(champion) ?? 0), 0));
+        const least = Math.min(...costs);
+        const comp = any(left.filter((_comp, i) => costs[i] === least));
+        picked.push(comp);
+        for (const champion of comp.champions) used.set(champion, (used.get(champion) ?? 0) + 1);
+      }
+      const shared = [...used].filter(([, times]) => times > 1);
+      return {
+        picked,
+        shared: shared.map(([champion]) => champion),
+        overlap: shared.reduce((sum, [, times]) => sum + times - 1, 0),
+        repeated: picked.filter(({ name }) => seen.includes(name)).length,
+      };
+    };
+    let best = deal();
+    for (let i = 1; i < DEALS; i++) {
+      const next = deal();
+      if (next.overlap < best.overlap || (next.overlap === best.overlap && next.repeated < best.repeated)) best = next;
+    }
+    return { picked: best.picked, shared: best.shared, total: matching.length };
   }
 
   /**
@@ -207,10 +260,11 @@ export class CompSource {
 
   /** Las composiciones del tier y estilo pedidos, sin lo que se evita, y, de ellas, las que cumplen también lo demás. */
   private async candidates({ tier, style, search, item, avoid = [] }: CompFilter): Promise<{ all: PickedComp[]; matching: PickedComp[] }> {
-    const { patch, comps, names, translations } = await this.list();
+    const list = await this.list();
+    const { comps, names, translations } = list;
     const every = comps
       .filter((comp) => (!tier || comp.tier === tier) && (!style || hasStyle(comp, style)) && !namesOf(comp).some((name) => avoid.includes(name)))
-      .map((comp) => ({ ...comp, patch, translations, code: teamCode(comp.champions, Number.parseInt(patch, 10)) }));
+      .map((comp) => this.complete(comp, list));
     const wanted = search && findNames(search, 'traits', names, translations);
     const items = item && findNames(item, 'items', comps.flatMap(itemsOf), translations);
     const matches = (comp: Comp) =>
@@ -220,6 +274,11 @@ export class CompSource {
     const ready = every.filter((comp) => comp.code);
     const all = ready.some(matches) ? ready : every;
     return { all, matching: all.filter(matches) };
+  }
+
+  /** La composición con lo que hace falta para enseñarla. */
+  private complete(comp: Comp, { patch, translations }: CompList): PickedComp {
+    return { ...comp, patch, translations, source: this.source, code: teamCode(comp.champions, Number.parseInt(patch, 10)) };
   }
 
   private async list(): Promise<CompList> {
@@ -234,7 +293,7 @@ export class CompSource {
   }
 
   private saved() {
-    const list = this.store.compList();
+    const list = this.store.compList(this.source);
     // Las listas guardadas antes de poder filtrar no tienen nombres ni rasgos: hay que leerlas otra vez.
     if (!list?.value.names) return null;
     // Una lista incompleta sirve si la web falla, pero hay que intentar leerla ya.
@@ -249,10 +308,10 @@ export class CompSource {
         list.translations = this.saved()?.value.translations;
         this.nextTry = this.now() + RETRY;
       }
-      this.store.saveCompList({ ...list, format: FORMAT }, this.now());
+      this.store.saveCompList(this.source, { ...list, format: FORMAT }, this.now());
     } catch (error) {
       this.nextTry = this.now() + RETRY;
-      console.error('No se pudieron leer las composiciones; se reintentará en una hora:', error);
+      console.error(`No se pudieron leer las composiciones de ${this.source}; se reintentará en una hora:`, error);
     }
   }
 }

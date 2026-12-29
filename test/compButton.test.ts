@@ -21,6 +21,7 @@ interface Answer {
 const champions = ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac'];
 let list: CompList;
 let comps: CompSource;
+let meta: CompSource;
 let store: Store;
 
 beforeEach(() => {
@@ -32,6 +33,7 @@ beforeEach(() => {
     translations: {},
   };
   comps = new CompSource(store, async () => list);
+  meta = new CompSource(store, async () => ({ ...list, comps: list.comps.map((comp) => ({ ...comp, name: `Meta-${comp.name}` })) }), Date.now, 'metatft');
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -39,8 +41,8 @@ const button = (answer: Answer) => answer.components?.[0]?.toJSON().components[0
 const titles = (answer: Answer) => answer.embeds.map(({ data }) => data.title.split(' ')[0]!);
 
 async function use(name: string, values: Record<string, string> = {}, reply = vi.fn()): Promise<Answer> {
-  const interaction = { options: { getString: (option: string) => values[option] ?? null } };
-  const context = { comps, interaction, reply, settings: { locale: 'es' }, t: translator('es') } as unknown as Context;
+  const interaction = { user: { id: 'u' }, options: { getString: (option: string) => values[option] ?? null } };
+  const context = { comps: { tftactics: comps, metatft: meta }, interaction, store, reply, settings: { locale: 'es' }, t: translator('es') } as unknown as Context;
   await compCommands.find((command) => command.name === name)!.run(context);
   return reply.mock.lastCall![0];
 }
@@ -63,7 +65,7 @@ async function press(customId: string, { diceFail = false } = {}) {
       return { id: 'nuevo' };
     }),
   };
-  await handleCompButton(interaction as unknown as Interaction, { store, comps });
+  await handleCompButton(interaction as unknown as Interaction, { store });
   const sent = [...interaction.followUp.mock.calls, ...interaction.editReply.mock.calls].map(([content]) => content as Answer & { files?: unknown });
   return { interaction, answer: sent.find((content) => !content.files && (content.embeds || content.content))! };
 }
@@ -81,6 +83,15 @@ it('sin filtros saca todas antes de repetir, y quita el botón anterior', async 
   expect([...seen].sort()).toEqual(champions);
   // Ya han salido todas: empieza otra vez, sin dar la última.
   expect(titles((await press(button(answer)!.custom_id)).answer)).not.toEqual(seen.slice(-1));
+});
+
+it('sigue con la web de quien usó el comando, aunque luego la cambie', async () => {
+  store.setCompSource('u', 'metatft');
+  const answer = await use('compo');
+  expect(titles(answer)[0]).toMatch(/^Meta-/);
+  store.setCompSource('u', 'tftactics');
+  expect(titles((await press(button(answer)!.custom_id)).answer)[0]).toMatch(/^Meta-/);
+  expect(titles(await use('compo'))[0]).not.toMatch(/^Meta-/);
 });
 
 it('mantiene los filtros', async () => {

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { ApplicationCommandOptionType, ChannelType, DiscordjsErrorCodes, type Interaction } from 'discord.js';
+import { ApplicationCommandOptionType, ChannelType, Collection, DiscordjsErrorCodes, embedLength, type Interaction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cooldown } from '../src/commands/cooldown.js';
 import { commandData, commands, handleCommand } from '../src/commands/index.js';
@@ -22,6 +22,8 @@ let store: Store;
 const fetchPatch = vi.fn();
 const checkPatches = vi.fn();
 const fetchComps = vi.fn();
+const fetchMeta = vi.fn();
+const guide = vi.fn();
 const enqueue = vi.fn();
 const skip = vi.fn();
 const destroy = vi.fn();
@@ -61,11 +63,11 @@ type Values = Record<string, string | number>;
 async function run(
   command: string,
   values: Values = {},
-  { guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
+  { guild = true, user = 'u', admin = true, canWrite = true, voice = '', people = ['Ana'], canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
 ) {
   const [commandName, subcommand] = command.slice(1).split(' ');
   const send = vi.fn().mockResolvedValue({ id: 'm' });
-  const voiceChannel = voice ? { id: voice, client: { user: {} }, permissionsFor: () => ({ has: () => canSpeak }) } : null;
+  const voiceChannel = voice ? { id: voice, client: { user: {} }, members: new Collection(people.map((name) => [name, { displayName: name, user: { bot: name === 'Bot' } }])), permissionsFor: () => ({ has: () => canSpeak }) } : null;
   const music = {
     ready: lavalinkReady,
     enqueue,
@@ -82,9 +84,9 @@ async function run(
     commandName,
     guildId: 'g',
     channelId,
-    user: { id: 'u' },
+    user: { id: user },
     client: { user: {} },
-    member: { voice: { channel: voiceChannel } },
+    member: { displayName: 'Ana', voice: { channel: voiceChannel } },
     memberPermissions: { has: () => admin },
     isChatInputCommand: () => true,
     isButton: () => false,
@@ -104,7 +106,8 @@ async function run(
     followUp: vi.fn(async (_content: unknown) => {}),
   };
   await handleCommand(interaction as unknown as Interaction, {
-    store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown, prefix,
+    store, fetchPatch, checkPatches, guide, music, cooldown, prefix,
+    comps: { tftactics: new CompSource(store, fetchComps), metatft: new CompSource(store, fetchMeta, Date.now, 'metatft') },
   });
   const answers = [interaction.reply, interaction.editReply, interaction.followUp].flatMap((call) => call.mock.calls.map(([content]) => content));
   const [answer] = answers.filter((content) => !(content as { files?: unknown })?.files) as { flags?: number; embeds?: { data: { fields: { value: string }[] } }[] }[];
@@ -213,6 +216,117 @@ describe('comandos', () => {
     const comps = ['Annie', 'Ashe'].map((name) => ({ name, tier: 'A', style: 'Fast 8', champions: [name], traits: [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
     expect((await run('/compo-double', { buscar: 'annie' })).text).toContain('ninguna tiene pareja: hace falta una Slow Roll');
+  });
+
+  describe('/reparto', () => {
+    const names = ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu', 'Vayne', 'Mel', 'Zoe'];
+    const list = (count: number, extra = {}) => ({
+      patch: '19.2b', names, comps: names.slice(0, count).map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: [], ...extra })),
+    });
+    const people = (count: number) => Array.from({ length: count }, (_, i) => `Persona ${i + 1}`);
+
+    it('da una distinta a cada persona del canal, sin contar los bots', async () => {
+      fetchComps.mockResolvedValue(list(5));
+      const { answer, text } = await run('/reparto', {}, { voice: 'v', people: ['Ana', 'Bot', 'Luis', 'Eva'] });
+      const embeds = answer!.embeds!.map(({ data }) => data as { title?: string; author?: { name: string } });
+      expect(embeds.map(({ author }) => author!.name)).toEqual(['Ana', 'Luis', 'Eva']);
+      expect(new Set(embeds.map(({ title }) => title)).size).toBe(3);
+      expect(text).toContain('Reparto para 3, sin campeones repetidos');
+      expect(text).toContain('Otro reparto');
+    });
+
+    it('explica por qué no puede repartir', async () => {
+      fetchComps.mockResolvedValue(list(2));
+      expect((await run('/reparto')).text).toContain('Entra primero en un canal de voz');
+      expect((await run('/reparto', {}, { voice: 'v', people: ['Ana', 'Bot'] })).text).toContain('al menos dos personas');
+      expect((await run('/reparto', {}, { voice: 'v', people: people(9) })).text).toContain('caben 8');
+      expect((await run('/reparto', {}, { voice: 'v', people: people(3) })).text).toContain('solo hay 2 composiciones y sois 3');
+      expect((await run('/reparto', { tier: 'S' }, { voice: 'v', people: people(2) })).text).toContain('con esos filtros');
+    });
+
+    it('con ocho personas cabe en un mensaje', async () => {
+      const builds = Array.from({ length: 4 }, () => ({ champion: 'Annie', items: ['Un objeto con un nombre muy largo', 'Otro objeto con nombre largo', 'Y otro más todavía'] }));
+      fetchComps.mockResolvedValue(list(9, { champions: names, builds, traits: names }));
+      const { answer, text } = await run('/reparto', {}, { voice: 'v', people: people(8) });
+      expect(answer!.embeds).toHaveLength(8);
+      expect(answer!.embeds!.reduce((sum, { data }) => sum + embedLength(data as never), 0)).toBeLessThanOrEqual(6000);
+      expect(text).toContain('Código');
+      expect(text).toContain('coincidís en Annie');
+    });
+  });
+
+  it('/top-compo da las tres de mejor puesto medio, citando MetaTFT', async () => {
+    const comps = [4.3, 4.091, 4.5, 4.2].map((average) => ({ name: `La de ${average}`, tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: [], average }));
+    fetchMeta.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie'] });
+    const { answer, text } = await run('/top-compo');
+    const embeds = answer!.embeds!.map(({ data }) => data as { title?: string; description?: string; author?: { name: string } });
+    expect(embeds.map(({ title }) => title)).toEqual(['La de 4.091 (tier S)', 'La de 4.2 (tier S)', 'La de 4.3 (tier S)']);
+    expect(embeds[0]).toMatchObject({ author: { name: 'N.º 1' }, description: expect.stringMatching(/Puesto medio: 4,09\nParche 19\.2b, según \[MetaTFT\]/) });
+    expect(text).toContain('Las 3 composiciones');
+    expect(text).toContain('023f0000000000000000000000000000TFTSet19');
+  });
+
+  it('/fuente cambia la web de cada persona sin tocar la de las demás', async () => {
+    const list = (name: string) => ({ patch: '19.2b', comps: [{ name, tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: [] }], names: ['Annie'] });
+    fetchComps.mockResolvedValue(list('De TFTactics'));
+    fetchMeta.mockResolvedValue(list('De MetaTFT'));
+    expect((await run('/fuente')).text).toContain('salen de **TFTactics**');
+    const { text, hidden } = await run('/fuente', { web: 'metatft' });
+    expect(text).toContain('salen ahora de **MetaTFT**');
+    expect(hidden).toBe(true);
+    expect((await run('/fuente')).text).toContain('salen de **MetaTFT**');
+    const mine = await run('/compo');
+    expect(mine.text).toContain('De MetaTFT (tier S)');
+    expect(mine.text).toContain('según [MetaTFT]');
+    expect((await run('/compo', {}, { user: 'otra' })).text).toContain('De TFTactics (tier S)');
+    await run('/fuente', { web: 'tftactics' });
+    expect((await run('/compo')).text).toContain('De TFTactics (tier S)');
+  });
+
+  it('/top-compo avisa si no puede leer MetaTFT', async () => {
+    fetchMeta.mockRejectedValue(new Error('caída'));
+    const { text, hidden } = await run('/top-compo');
+    expect(text).toContain('No he podido leer las composiciones');
+    expect(hidden).toBe(true);
+  });
+
+  describe('fichas', () => {
+    const entry = (name: string, english: string) => ({ name, english, icon: 'https://example.com/a.png', text: 'Hace algo.' });
+    const champion = (name: string) => ({ ...entry(name, name), cost: 4, traits: ['Rock', 'Tirodiestro'], ability: 'Ritmo', hp: 850, mana: [0, 50], range: 5 });
+    const item = (name: string, english: string, recipe: string[] = []) => ({ ...entry(name, english), stats: 'PH +35%', recipe, makes: [] });
+    beforeEach(() => {
+      guide.mockReset().mockResolvedValue({
+        champions: [champion('Vayne'), champion('Akali K/DA'), champion('Akali True Damage')],
+        items: [
+          item('Guantelete enjoyado', 'Jeweled Gauntlet', ['Guantes', 'Vara']),
+          item('Guantelete enjoyado radiante', 'Radiant Jeweled Gauntlet'),
+          { ...item('Guantes', 'Sparring Gloves'), makes: [{ name: 'Guantelete enjoyado', other: 'Vara' }] },
+        ],
+      });
+    });
+
+    it('/campeon enseña la ficha, o pregunta cuál si hay varios', async () => {
+      const { text } = await run('/campeon', { nombre: 'vayne' });
+      for (const part of ['Vayne', '4 de oro', 'Rock y Tirodiestro', '0/50', 'Ritmo']) expect(text).toContain(part);
+      const several = await run('/campeon', { nombre: 'akali' });
+      expect(several.text).toContain('Akali K/DA y Akali True Damage');
+      expect(several.hidden).toBe(true);
+      expect((await run('/campeon', { nombre: 'patata' })).text).toContain('que se llame patata');
+    });
+
+    it('/objeto enseña la receta, y de un componente lo que se hace con él', async () => {
+      expect((await run('/objeto', { nombre: 'guantelete' })).text).toContain('Guantes + Vara');
+      expect((await run('/objeto', { nombre: 'radiante' })).text).toContain('No se fabrica');
+      const component = (await run('/objeto', { nombre: 'sparring gloves' })).text;
+      expect(component).toContain('**+ Vara**: Guantelete enjoyado');
+      expect(component).not.toContain('Hace algo');
+      expect((await run('/objeto', { nombre: 'patata' })).text).toContain('que se llame patata');
+    });
+
+    it('avisa si no puede leer los datos', async () => {
+      guide.mockRejectedValue(new Error('caída'));
+      expect((await run('/objeto', { nombre: 'vara' })).text).toContain('No he podido leer los datos del juego');
+    });
   });
 
   it('/compo avisa si no hay ninguna lista', async () => {

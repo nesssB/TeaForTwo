@@ -1,7 +1,9 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
 import type { RepeatMode, TrackInfo } from 'lavalink-client';
 import type { Translate } from './i18n/index.js';
-import type { Build, PickedComp } from './tft/comps.js';
+import type { Build, PickedComp, SourceName } from './tft/comps.js';
+import type { GuideChampion, GuideItem } from './tft/guide.js';
+import { META_URL } from './tft/metatft.js';
 import type { Patch } from './tft/patch.js';
 import type { PatchUpdate } from './tft/patchUpdates.js';
 import { type NameKind, translateName } from './tft/riotNames.js';
@@ -142,6 +144,55 @@ export function againButton(label: string, id: string): ActionRowBuilder<ButtonB
   );
 }
 
+/** Lo que comparten las dos fichas. */
+function guideEmbed(t: Translate, { name, icon }: { name: string; icon: string }, text: string, footer: string): EmbedBuilder {
+  const embed = new EmbedBuilder().setColor(COLORS.primary).setTitle(plainText(name)).setThumbnail(icon).setFooter({ text: footer });
+  if (text) embed.setDescription(shorten(text, 3500));
+  return embed;
+}
+
+export function championEmbed(t: Translate, locale: string, champion: GuideChampion): EmbedBuilder {
+  const [initial, needed] = champion.mana;
+  return guideEmbed(t, champion, `**${escapeMarkdown(champion.ability)}**\n${escapeMarkdown(champion.text)}`, t('guide.championSource')).addFields(
+    { name: t('guide.cost'), value: t('guide.gold', { cost: champion.cost }), inline: true },
+    { name: t('guide.traits'), value: escapeMarkdown(joinNames(champion.traits, locale)) || '-', inline: true },
+    { name: t('guide.range'), value: String(champion.range), inline: true },
+    { name: t('guide.hp'), value: String(champion.hp), inline: true },
+    { name: t('guide.mana'), value: needed > 0 ? `${initial}/${needed}` : t('guide.noMana'), inline: true },
+  );
+}
+
+export function itemEmbed(t: Translate, { stats, text, recipe, makes, ...item }: GuideItem): EmbedBuilder {
+  // El texto de los componentes solo repite lo que suman.
+  const effect = stats && makes.length > 0 ? '' : escapeMarkdown(text);
+  const about = [stats && `**${escapeMarkdown(stats)}**`, effect].filter(Boolean).join('\n');
+  const embed = guideEmbed(t, item, about, t('guide.source'));
+  if (makes.length > 0) {
+    const lines = makes.map(({ name, other }) => `**+ ${escapeMarkdown(other)}**: ${escapeMarkdown(name)}`);
+    return embed.addFields({ name: t('guide.makes'), value: shorten(lines.join('\n'), 1000) });
+  }
+  return embed.addFields({ name: t('guide.recipe'), value: recipe.length > 0 ? escapeMarkdown(recipe.join(' + ')) : t('guide.noRecipe') });
+}
+
+/** Las webs de las que salen las composiciones. */
+export const SOURCES: Record<SourceName, { name: string; url: string }> = {
+  tftactics: { name: 'TFTactics', url: COMPS_URL },
+  metatft: { name: 'MetaTFT', url: META_URL },
+};
+
+export function challengeEmbed(t: Translate, name: string, text: string): EmbedBuilder {
+  return new EmbedBuilder().setColor(COLORS.accent).setTitle(t('challenge.title', { name: plainText(name) })).setDescription(`**${text}**`);
+}
+
+/** Con lo que empieza el id del botón de los retos; después van la condición y de quién es. */
+export const CHALLENGE_BUTTON = 'challenge:done:';
+
+export function challengeButton(t: Translate, challenge: string, userId: string): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`${CHALLENGE_BUTTON}${challenge}:${userId}`).setEmoji('🏆').setLabel(t('challenge.button')).setStyle(ButtonStyle.Primary),
+  );
+}
+
 /** "**Ahri**: Guantelete enjoyado, Diente de Nashor ×2" */
 function buildLine({ champion, items }: Build, translate: (name: string) => string): string {
   const counted = [...new Set(items)].map((item) => {
@@ -154,11 +205,17 @@ function buildLine({ champion, items }: Build, translate: (name: string) => stri
 export function compEmbed(t: Translate, locale: string, comp: PickedComp): EmbedBuilder {
   const translate = (kind: NameKind) => (name: string) => translateName(comp.translations, locale, kind, name);
   const code = comp.code ? `\`\`\`\n${comp.code}\n\`\`\`${t('comp.how')}` : t('comp.noCode');
-  const source = `${t('comp.source', { patch: comp.patch })} [TFTactics](${COMPS_URL})`;
+  const average = comp.average?.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const { name, url } = SOURCES[comp.source];
+  const about = [
+    comp.style && `**${escapeMarkdown(comp.style)}**`,
+    average && t('comp.average', { average }),
+    `${t('comp.source', { patch: comp.patch })} [${name}](${url})`,
+  ];
   const embed = new EmbedBuilder()
     .setColor(comp.tier === 'S' ? COLORS.accent : COLORS.primary)
     .setTitle(t('comp.title', { name: escapeMarkdown(comp.name).slice(0, 200), tier: comp.tier }))
-    .setDescription(comp.style ? `**${escapeMarkdown(comp.style)}**\n${source}` : source)
+    .setDescription(about.filter(Boolean).join('\n'))
     .addFields({ name: t('comp.champions'), value: escapeMarkdown(comp.champions.join(', ')).slice(0, 1024) });
   if (comp.builds?.length) {
     embed.addFields({ name: t('comp.items'), value: comp.builds.map((build) => buildLine(build, translate('items'))).join('\n').slice(0, 1024) });
