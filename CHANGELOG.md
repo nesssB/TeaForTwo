@@ -23,7 +23,9 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - [ ] Vincular la cuenta de Riot, verificada con el icono, para comprobar los retos automáticamente.
 
-## [Sin publicar]
+## [0.3.0] - 2026-12-29
+
+Composiciones también de MetaTFT, retos, fichas de campeones y objetos, y listas de canciones del servidor. ✨
 
 ### ⬡ Composiciones
 
