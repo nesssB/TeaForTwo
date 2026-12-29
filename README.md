@@ -66,6 +66,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
 | `/objeto <nombre>` | Ficha de un objeto: qué hace y su receta. De un componente, lo que se fabrica con él |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
+| `/siguiente <cancion>` | Cuela una canción para que suene justo después de la que está puesta. Si el enlace es de una lista, solo cuela una |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
 | `/radio-añadir <artista>` | Suma otro artista a la radio de artista que está puesta, hasta ocho. Las canciones van alternando entre todos |

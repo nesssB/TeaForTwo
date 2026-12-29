@@ -12,6 +12,9 @@ const LEAVE_AFTER_MS = 120_000;
 /** Canciones que puede pedir la gente; las de la radio no cuentan. */
 export const MAX_QUEUE = 500;
 
+/** Cómo se añade algo: justo después de la que suena, o empezando una radio. Sin nada, detrás de lo que ha pedido la gente. */
+export type EnqueueMode = 'next' | 'similar' | 'artist';
+
 function isFromYouTube(track: Track | UnresolvedTrack | null): boolean {
   return track?.info.sourceName === 'youtube';
 }
@@ -122,9 +125,10 @@ export class Music {
 
   /**
    * Busca y encola lo que quepa. Devuelve el resultado, con solo las canciones encoladas, o null si no había nada.
+   * 'next' cuela una sola canción, aunque el enlace sea de una lista.
    * Al acabarse la cola, 'similar' sigue con canciones parecidas y 'artist', solo con las del artista que se busca.
    */
-  async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, radio?: 'similar' | 'artist'): Promise<(SearchResult & { artist?: string }) | null> {
+  async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, mode?: EnqueueMode): Promise<(SearchResult & { artist?: string }) | null> {
     const player =
       this.player(voice.guild.id) ??
       this.manager.createPlayer({
@@ -138,7 +142,7 @@ export class Music {
     try {
       const result = (await player.search({ query }, { id: userId })) as SearchResult;
       if (result.loadType === 'error') throw new Error(result.exception?.message ?? 'Lavalink no pudo cargar la canción');
-      const artist = radio === 'artist' ? findArtist(query, result.tracks) : undefined;
+      const artist = mode === 'artist' ? findArtist(query, result.tracks) : undefined;
       const found = artist ? result.tracks.filter((track) => isSongBy(artist, track)) : result.tracks;
       if (found.length === 0 || artist === null) {
         if (idle()) await player.destroy();
@@ -146,7 +150,7 @@ export class Music {
       }
       if (!player.connected) await player.connect();
       const { tracks } = player.queue;
-      if (radio) {
+      if (mode === 'similar' || mode === 'artist') {
         // Una radio nueva sustituye a las recomendaciones de la anterior.
         tracks.splice(0, tracks.length, ...tracks.filter((track) => !isFromRadio(track)));
         const before = this.radios.get(player);
@@ -163,7 +167,9 @@ export class Music {
       // Lo que pide la gente va antes que lo que recomienda la radio.
       const firstFromRadio = tracks.findIndex(isFromRadio);
       const added = found.slice(0, result.loadType === 'playlist' && !artist ? this.room(player.guildId) : 1);
-      await player.queue.add(added, firstFromRadio < 0 ? undefined : firstFromRadio);
+      if (mode === 'next') added.splice(0, added.length, result.playlist?.selectedTrack ?? found[0]!);
+      const position = firstFromRadio < 0 ? undefined : firstFromRadio;
+      await player.queue.add(added, mode === 'next' ? 0 : position);
       // paused: false, porque la pausa sobrevive a una canción que falla.
       if (!player.queue.current) await player.play({ paused: false });
       // La canción que viene después puede ser nueva.

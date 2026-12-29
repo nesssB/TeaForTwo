@@ -430,6 +430,14 @@ describe('música', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it('/siguiente cuela una canción y dice cuándo va a sonar', async () => {
+    expect((await run('/siguiente', { cancion: 'mi canción' }, { voice: 'v' })).text).toContain('Añadida: **Canción**');
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'next');
+    playingIn = 'v';
+    // En estas pruebas se está repitiendo la canción que suena.
+    expect((await run('/siguiente', { cancion: 'mi canción' }, { voice: 'v' })).text).toContain('sonará cuando dejes de repetirla');
+  });
+
   it('/radio pide además seguir con canciones parecidas', async () => {
     const { text } = await run('/radio', { cancion: 'mi canción' }, { voice: 'v' });
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'similar');
@@ -605,7 +613,7 @@ describe('/canalmusica', () => {
     expect((await run('/canalmusica elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
     const music = commands.filter(({ group }) => group === 'music');
-    expect(music).toHaveLength(13);
+    expect(music).toHaveLength(14);
     for (const command of music) {
       const { text, hidden } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
       expect(text).toContain('tienes que ir a <#42>');

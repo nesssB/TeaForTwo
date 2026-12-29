@@ -6,7 +6,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.3.0
 
-- [ ] `/siguiente`: colar una canción para que suene justo después de la que está puesta.
 - [ ] Listas del servidor: guardar la cola con un nombre y ponerla otro día.
 
 ### Para la 0.4.0
@@ -39,6 +38,10 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - `/campeon` enseña el coste, los rasgos y la habilidad de un campeón.
 - `/objeto` enseña qué hace un objeto y su receta o, si es un componente, lo que se fabrica con él.
+
+### ⬡ Música
+
+- `/siguiente` cuela una canción para que suene justo después de la que está puesta.
 
 ### ⬡ Mantenimiento
 

@@ -1,6 +1,6 @@
 import type { GuildMember, SlashCommandBuilder, VoiceBasedChannel } from 'discord.js';
 import type { Player, RepeatMode, SearchResult } from 'lavalink-client';
-import { MAX_QUEUE, Music } from '../music/music.js';
+import { type EnqueueMode, MAX_QUEUE, Music } from '../music/music.js';
 import { joinNames, queueEmbed, shortTitle } from '../ui.js';
 import type { Translate } from '../i18n/index.js';
 import { channelOptions, TEXT_CHANNELS, usableChannel } from './channel.js';
@@ -28,7 +28,7 @@ export function activePlayer(music: Music, guildId: string, member: GuildMember 
 }
 
 /** Busca lo escrito y lo añade a la cola, comprobando antes que se pueda. */
-async function enqueue({ interaction, music }: Context, option: 'cancion' | 'artista' = 'cancion', radio?: 'similar' | 'artist') {
+async function enqueue({ interaction, music }: Context, option: 'cancion' | 'artista' = 'cancion', mode?: EnqueueMode) {
   const { channelId, guildId, member, options, user } = interaction;
   const channel = voiceChannel(music, guildId, member);
   if (!music.ready) throw new UserError('music.offline');
@@ -36,11 +36,11 @@ async function enqueue({ interaction, music }: Context, option: 'cancion' | 'art
   if (music.room(guildId) === 0) throw new UserError('music.queueFull', { max: String(MAX_QUEUE) });
   // Discord deja poner <enlace> para que no salga la vista previa.
   const query = options.getString(option, true).trim().replace(/^<(https?:\/\/\S+)>$/, '$1');
-  const result = await music.enqueue(channel, channelId, query, user.id, radio).catch((error) => {
+  const result = await music.enqueue(channel, channelId, query, user.id, mode).catch((error) => {
     console.error('No se pudo cargar la canción:', error);
     throw new UserError('music.loadFailed');
   });
-  if (!result) throw new UserError(radio === 'artist' ? 'music.artistUnknown' : 'music.notFound');
+  if (!result) throw new UserError(mode === 'artist' ? 'music.artistUnknown' : 'music.notFound');
   return result;
 }
 
@@ -76,6 +76,22 @@ export const musicCommands: Command[] = [
       await reply(
         result.loadType === 'playlist' ? t('music.queuedMany', { count: result.tracks.length, title }) : t('music.queued', { title }),
       );
+    },
+  },
+  {
+    name: 'siguiente',
+    group: 'music',
+    help: 'help.siguiente',
+    options: songOption,
+    slow: true,
+    async run(context) {
+      const { interaction, music, reply, t } = context;
+      const player = music.player(interaction.guildId);
+      // Sin nada puesto, suena ya.
+      const waits = Boolean(player?.queue.current);
+      const result = await enqueue(context, 'cancion', 'next');
+      const key = !waits ? 'music.queued' : player!.repeatMode === 'track' ? 'music.queuedNextRepeating' : 'music.queuedNext';
+      await reply(t(key, { title: shortTitle(result.tracks[0]?.info.title ?? '?') }));
     },
   },
   {
