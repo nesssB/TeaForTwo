@@ -59,7 +59,7 @@ it('vigila una función sin cambiar lo que devuelve ni sus errores', async () =>
   expect(await watched('es')).toBe('es');
   run.mockRejectedValue(new Error('caída'));
   for (let i = 0; i < 2; i++) await expect(watched('es')).rejects.toThrow('caída');
-  expect(sent()).toMatchObject([{ title: 'Algo se ha roto: la lista de composiciones' }]);
+  expect(sent()).toMatchObject([{ title: 'Algo se ha roto: la lista de composiciones de TFTactics' }]);
 });
 
 it('escribe a quien creó la aplicación', async () => {

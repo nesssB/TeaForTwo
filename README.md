@@ -59,17 +59,30 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/ayuda` | Muestra la lista de comandos |
 | `/compo` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
+| `/reparto` | Da una composición distinta a cada persona de tu canal de voz, de dos a ocho, repitiendo los menos campeones posibles. Admite `tier` y `evitar` |
+| `/reto` | Te da una composición con una condición para complicarte la partida, y un botón para marcar que la has cumplido |
+| `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
+| `/fuente [web]` | Elige si tus composiciones salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
+| `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
+| `/objeto <nombre>` | Ficha de un objeto: qué hace y su receta. De un componente, lo que se fabrica con él |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
+| `/siguiente <cancion>` | Cuela una canción para que suene justo después de la que está puesta. Si el enlace es de una lista, solo cuela una |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
 | `/radio-añadir <artista>` | Suma otro artista a la radio de artista que está puesta, hasta ocho. Las canciones van alternando entre todos |
 | `/salta` | Pasa a la siguiente canción |
+| `/adelanta <momento>` | Va a ese momento de la canción que suena, como `1:30` o `90` (segundos). También vale para volver atrás. En los directos no se puede |
 | `/pausa` y `/sigue` | Pausan la música y la reanudan |
 | `/cola` | Muestra la canción que suena y las diez siguientes |
 | `/volumen [nivel]` | Cambia el volumen, de 0 a 100, que se recuerda para la próxima vez; sin número, dice cuál es |
 | `/quita <numero>` | Quita de la cola la canción que tiene ese número en `/cola` |
 | `/mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual |
 | `/repite <modo>` | Repite la canción que suena o toda la cola, o deja de repetir. Al repetir la cola, cada canción que acaba vuelve al final |
+| `/lista guardar <nombre>` | Guarda con ese nombre la canción que suena y las que esperan. Si la lista ya es tuya, la actualiza |
+| `/lista añadir <nombre>` | Suma la canción que suena al final de esa lista, si no estaba ya. Solo quien la guardó o quien tenga Gestionar servidor |
+| `/lista poner <nombre>` | Añade a la cola las canciones de esa lista. Puede ponerla cualquiera |
+| `/lista ver` | Muestra las listas del servidor, cuántas canciones tienen y de quién son |
+| `/lista borrar <nombre>` | Borra una lista. Solo quien la guardó o quien tenga Gestionar servidor |
 | `/stop` | Quita la música y sale del canal de voz |
 | `/parche` | Muestra el último parche de TFT |
 | `/canalparches elegir` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
@@ -91,19 +104,31 @@ En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes,
 
 ## Composiciones
 
-Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `/compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que TFTactics recomienda para los carries y el tanque principal, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, las que se lo recomiendan a alguien. `evitar` quita las que llevan ese campeón o tienen activo ese rasgo, pero no sabe qué composición gana a cuál. Es para elegir antes de jugar: Riot no permite herramientas que aconsejen según lo que pasa en la partida. De los dos vale el nombre en español o en inglés, o una parte.
+Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps) o, para quien la elija con `/fuente`, de [MetaTFT](https://www.metatft.com/comps). El botón "Otra" sigue con la web de quien usó el comando. El bot lee cada una como mucho una vez al día, cuando alguien la usa, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que la web recomienda para los campeones principales, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, las que se lo recomiendan a alguien. `evitar` quita las que llevan ese campeón o tienen activo ese rasgo, pero no sabe qué composición gana a cuál. Es para elegir antes de jugar: Riot no permite herramientas que aconsejen según lo que pasa en la partida. De los dos vale el nombre en español o en inglés, o una parte.
 
-TFTactics está en inglés. Los nombres de objetos y rasgos en español son los oficiales de Riot, leídos de [Data Dragon](https://developer.riotgames.com/docs/tft) a la vez que la lista; si falta alguno, sale en inglés.
+`/top-compo` sale siempre de MetaTFT, que cuenta en qué puesto acaba cada composición en las partidas clasificatorias del parche, de todos los rangos. MetaTFT no da tiers: el bot pone S hasta un puesto medio de 4,25 y A hasta 4,5, que es la media de una partida. Si con una composición hay pocas partidas para fiarse de los objetos de un campeón, enseña los que más se usan con él en otras. Los datos son de MetaTFT, que no ofrece una forma oficial de leerlos, así que puede cambiar sin avisar.
 
-Los estilos son los de TFTactics. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
+Las dos webs están en inglés. Los nombres de objetos y rasgos en español son los oficiales de Riot, leídos de [Data Dragon](https://developer.riotgames.com/docs/tft) a la vez que la lista; si falta alguno, sale en inglés.
+
+Los estilos son los de TFTactics, también para las de MetaTFT. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 
 El código lo genera el bot en `src/tft/planner.ts` con el número de cada campeón. Esos números cambian con cada set: al salir uno nuevo hay que actualizar `SET` y `UNITS`. Mientras tanto, `/compo` funciona sin código.
+
+`/reparto` prueba 300 repartos al azar y se queda con el que menos campeones repite. Usa la web de quien pone el comando, y el botón "Otro reparto" reparte otra vez entre las mismas personas. Si las tarjetas no cupieran en un mensaje, saldrían sin objetos ni rasgos.
+
+`/reto` elige una condición que pegue con la composición. Se fía de lo que marca cada persona y lleva la cuenta de cuántos ha cumplido; solo puede marcarlo quien lo pidió. Todas se ven en cómo acaba la partida. Para añadir una condición, pon una línea en `src/tft/challenges.ts` y su texto en `src/i18n/es.json`.
+
+## Fichas
+
+Los datos de `/campeon` y `/objeto` salen de [CommunityDragon](https://www.communitydragon.org), un proyecto de fans que publica los archivos del juego, porque los de Riot no traen costes, habilidades ni recetas. El bot los lee como mucho una vez al día, cuando alguien usa uno de los dos comandos, y no los guarda: al reiniciarse los vuelve a leer. El nombre vale en español o en inglés, o una parte. Los valores que CommunityDragon no conoce salen como `?`.
 
 ## Música
 
 La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, un servicio que necesita para YouTube. En el canal de voz, el bot necesita Ver canal, Conectar y Hablar. Sale solo a los dos minutos de quedarse sin canciones o sin gente.
 
 La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar, repetir y parar, que hace lo mismo que `/stop`. Cada pulsación en Repetir cambia entre la canción, la cola y nada. Solo puede usarlos quien esté en el mismo canal de voz.
+
+Las listas de `/lista` son del servidor, hasta 25, con 500 canciones como mucho cada una. Al guardar no entran las que ya han sonado. Al escribir el nombre salen las que hay para elegir.
 
 La radio usa los mixes de YouTube, no repite las últimas 200 canciones y separa las del mismo artista. Lo que se pide con `/play` suena antes que sus recomendaciones. Mientras se repite la cola, la radio no busca canciones nuevas, y poner una radio quita la repetición.
 
@@ -124,7 +149,7 @@ Si algo deja de funcionar, el bot escribe por privado a quien creó la aplicaci�
 
 - fallan tres canciones de YouTube seguidas,
 - Lavalink lleva unos cinco minutos sin responder,
-- falla cuatro veces seguidas la lectura de los parches, o dos la de TFTactics, que solo se lee cuando alguien usa `/compo`.
+- falla cuatro veces seguidas la lectura de los parches, o dos la de TFTactics o la de MetaTFT, que solo se leen cuando alguien usa sus comandos.
 
 De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un servidor con el bot y permitir los mensajes privados de sus miembros.
 
@@ -142,7 +167,7 @@ De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un 
 
 La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
 
-Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones. No guarda nada de las personas ni lo que escriben.
+Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido, los retos que ha cumplido cada una y las listas de canciones que ha guardado, con su nombre; no guarda nada más de lo que escriben.
 
 ## Desarrollo
 

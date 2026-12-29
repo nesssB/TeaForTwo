@@ -4,13 +4,48 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ## TO-DO
 
-### Para la 0.3.0
+### Para la 0.4.0
 
-- [ ] Composiciones: las tres mejores del momento, con `/top-compo`.
+- [ ] Avisar, en el hilo del parche, de las composiciones que entran o salen de S y A.
+- [ ] `/reto-top`: quién ha cumplido más retos en el servidor.
+- [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
+- [ ] Sprites nuevos para la animación de los dados.
+- [ ] `/letra`: la letra de la canción que suena.
+- [ ] `/anterior`: volver a la canción que acaba de sonar.
+- [ ] `/efecto`: nightcore, más graves o cámara lenta.
+- [ ] Las canciones y artistas más escuchados del mes en el servidor.
+
+### Para la 0.5.0
+
+- [ ] Página web para gestionar el bot.
 
 ### Más adelante
 
-- [ ] Página web para gestionar el bot.
+- [ ] Vincular la cuenta de Riot, verificada con el icono, para comprobar los retos automáticamente.
+
+## [Sin publicar]
+
+### ⬡ Composiciones
+
+- `/top-compo` da las tres composiciones con mejor puesto medio en clasificatoria, según MetaTFT.
+- `/fuente` elige si tus composiciones salen de TFTactics o de MetaTFT. Cada persona tiene la suya.
+- `/reparto` da una composición distinta a cada persona de tu canal de voz, repitiendo los menos campeones posibles.
+- `/reto` da una composición con una condición que se ve al acabar la partida, y un botón para marcar que la has cumplido. Lleva la cuenta de cada persona. 🏆
+
+### ⬡ Fichas
+
+- `/campeon` enseña el coste, los rasgos y la habilidad de un campeón.
+- `/objeto` enseña qué hace un objeto y su receta o, si es un componente, lo que se fabrica con él.
+
+### ⬡ Música
+
+- `/siguiente` cuela una canción para que suene justo después de la que está puesta.
+- `/lista` guarda la cola con un nombre para ponerla otro día. Las listas son del servidor: cualquiera puede ponerlas. Con `/lista añadir` se suma la canción que suena.
+- `/adelanta` va a un momento de la canción que suena, como `1:30`.
+
+### ⬡ Mantenimiento
+
+- El aviso por privado también llega si falla MetaTFT.
 
 ## [0.2.0] - 2026-12-28
 

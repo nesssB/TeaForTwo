@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Interaction, MessageFlags } from 'discord.js';
 import { translator } from '../i18n/index.js';
-import type { CompFilter } from '../tft/comps.js';
+import type { CompFilter, CompSource } from '../tft/comps.js';
 import { againButton, COMP_BUTTON } from '../ui.js';
 import { checkChannel } from './channel.js';
 import type { CompAnswer, CompSearch } from './comp.js';
@@ -10,6 +10,8 @@ import { type Services, UserError } from './types.js';
 
 /** Lo que hace falta para sacar otra composición como la de un mensaje. */
 interface Again {
+  /** Las de la web de quien usó el comando, lo pulse quien lo pulse. */
+  comps: CompSource;
   search: CompSearch;
   filter: CompFilter;
   /** Nombres de las composiciones ya enseñadas, de la más antigua a la última. */
@@ -23,18 +25,18 @@ const REMEMBERED = 200;
 const waiting = new Map<string, Again>();
 
 /** El mensaje con su botón "Otra", si hay más composiciones que enseñar. */
-export function withAgain({ message, shown, more, label }: CompAnswer, search: CompSearch, filter: CompFilter, seen: string[] = []) {
+export function withAgain({ message, shown, more, label }: CompAnswer, { seen = [], ...again }: Pick<Again, 'comps' | 'search' | 'filter'> & { seen?: string[] }) {
   if (!more) return message;
   const id = randomUUID();
   // Si ya se repite alguna, se empieza a contar otra vez desde las últimas.
   const before = shown.some((name) => seen.includes(name)) ? seen.slice(-shown.length) : seen;
-  waiting.set(id, { search, filter, seen: [...before, ...shown], used: false });
+  waiting.set(id, { ...again, seen: [...before, ...shown], used: false });
   const [oldest] = waiting.keys();
   if (oldest && waiting.size > REMEMBERED) waiting.delete(oldest);
   return { ...message, components: [againButton(label, id)] };
 }
 
-export async function handleCompButton(interaction: Interaction, { store, comps }: Pick<Services, 'store' | 'comps'>): Promise<void> {
+export async function handleCompButton(interaction: Interaction, { store }: Pick<Services, 'store'>): Promise<void> {
   if (!interaction.isButton() || !interaction.inCachedGuild() || !interaction.customId.startsWith(COMP_BUTTON)) return;
   const settings = store.guild(interaction.guildId);
   const { locale } = settings;
@@ -52,11 +54,11 @@ export async function handleCompButton(interaction: Interaction, { store, comps 
     // Leer la web puede tardar más de los tres segundos que espera Discord.
     await interaction.deferUpdate();
     if (repeated) return;
-    const { filter, search, seen } = again;
+    const { comps, filter, search, seen } = again;
     const answer = await search({ comps, locale, t }, { ...filter, seen });
     await interaction.editReply({ components: [] });
     const rolling = await rollDice(t, (dice) => interaction.followUp(dice));
-    const next = withAgain(answer, search, filter, seen);
+    const next = withAgain(answer, { comps, search, filter, seen });
     // attachments: [] quita el GIF.
     await (rolling ? interaction.editReply({ ...next, message: rolling.id, attachments: [] }) : interaction.followUp(next));
   } catch (error) {

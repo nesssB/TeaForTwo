@@ -143,7 +143,7 @@ describe('CompSource', () => {
   });
 
   it('renueva ya una lista guardada por una versión anterior, pero la usa si la web falla', async () => {
-    store.saveCompList(list('antigua'), time);
+    store.saveCompList('tftactics', list('antigua'), time);
     fetchComps.mockRejectedValueOnce(new Error('caída'));
     const comps = source();
     expect((await comps.pick())?.name).toBe('antigua');
@@ -193,6 +193,22 @@ describe('CompSource', () => {
     time += 25 * HOUR;
     fetchComps.mockResolvedValue({ ...untranslated });
     expect(await comps.pick()).toMatchObject({ name: 'sin traducir', translations: { es } });
+  });
+
+  it('pickDeal busca el reparto que menos campeones repite y, si puede, con composiciones nuevas', async () => {
+    const comp = (name: string, ...champions: string[]) => ({ name, tier: 'A' as const, style: null, champions, traits: [] });
+    fetchComps.mockResolvedValue({ patch: '19.2', names: [], comps: [comp('a', 'Annie', 'Ashe'), comp('b', 'Ashe', 'Jax'), comp('c', 'Jax', 'Vi'), comp('d', 'Annie', 'Ashe')] });
+    const comps = source();
+    const deal = async (people: number, seen: string[] = []) => {
+      const { picked, shared } = await comps.pickDeal(people, { seen });
+      return { names: picked.map(({ name }) => name).sort().join(''), shared: shared.sort() };
+    };
+    for (let i = 0; i < 10; i++) {
+      expect(['ac', 'cd']).toContain((await deal(2)).names);
+      expect(await deal(2, ['a', 'c'])).toEqual({ names: 'cd', shared: [] });
+    }
+    expect(await deal(4)).toEqual({ names: 'abcd', shared: ['Annie', 'Ashe', 'Jax'] });
+    expect((await comps.pickDeal(9)).picked).toHaveLength(4);
   });
 
   it('filtra por rasgo activo y distingue lo que no existe', async () => {
@@ -246,7 +262,7 @@ describe('CompSource', () => {
   });
 
   it('vuelve a leer una lista guardada antes de que hubiera filtros', async () => {
-    store.saveCompList({ patch: '19.2b', comps: [] } as unknown as CompList, time);
+    store.saveCompList('tftactics', { patch: '19.2b', comps: [] } as unknown as CompList, time);
     expect((await source().pick())?.name).toBe('primera');
   });
 

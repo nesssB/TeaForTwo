@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { ApplicationCommandOptionType, ChannelType, DiscordjsErrorCodes, type Interaction } from 'discord.js';
+import { ApplicationCommandOptionType, ChannelType, Collection, DiscordjsErrorCodes, embedLength, type Interaction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cooldown } from '../src/commands/cooldown.js';
 import { commandData, commands, handleCommand } from '../src/commands/index.js';
+import { completeListName } from '../src/commands/lists.js';
 import { loadConfig } from '../src/config.js';
 import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
@@ -22,6 +23,8 @@ let store: Store;
 const fetchPatch = vi.fn();
 const checkPatches = vi.fn();
 const fetchComps = vi.fn();
+const fetchMeta = vi.fn();
+const guide = vi.fn();
 const enqueue = vi.fn();
 const skip = vi.fn();
 const destroy = vi.fn();
@@ -30,13 +33,16 @@ const moveCard = vi.fn();
 const remove = vi.fn();
 const repeat = vi.fn();
 const addArtist = vi.fn();
+const enqueueSongs = vi.fn();
 let artists: string[] | null;
-const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn() };
+const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn(), seek: vi.fn() };
 let paused: boolean;
 let waiting: { info: { title: string; duration: number } }[];
 /** Canal de voz en el que ya está el bot; null si no hay música. */
 let playingIn: string | null;
 let lavalinkReady: boolean;
+let seekable: boolean;
+let songs: string[];
 let room: number;
 
 beforeEach(() => {
@@ -51,6 +57,8 @@ beforeEach(() => {
   waiting = [1, 2].map((n) => ({ info: { title: `Canción ${n}`, duration: 61_000 } }));
   playingIn = null;
   lavalinkReady = true;
+  seekable = true;
+  songs = ['a', 'b', 'c'];
   room = 500;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -61,11 +69,11 @@ type Values = Record<string, string | number>;
 async function run(
   command: string,
   values: Values = {},
-  { guild = true, admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
+  { guild = true, user = 'u', admin = true, canWrite = true, voice = '', people = ['Ana'], canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
 ) {
   const [commandName, subcommand] = command.slice(1).split(' ');
   const send = vi.fn().mockResolvedValue({ id: 'm' });
-  const voiceChannel = voice ? { id: voice, client: { user: {} }, permissionsFor: () => ({ has: () => canSpeak }) } : null;
+  const voiceChannel = voice ? { id: voice, client: { user: {} }, members: new Collection(people.map((name) => [name, { displayName: name, user: { bot: name === 'Bot' } }])), permissionsFor: () => ({ has: () => canSpeak }) } : null;
   const music = {
     ready: lavalinkReady,
     enqueue,
@@ -74,17 +82,19 @@ async function run(
     remove,
     repeat,
     addArtist,
+    enqueueSongs,
+    songs: () => songs,
     radioArtists: () => artists,
     room: () => room,
-    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 5_000 } }, tracks: waiting }, paused, repeatMode: 'track', ...controls, skip, destroy } : undefined),
+    player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 200_000, isSeekable: seekable } }, tracks: waiting }, paused, repeatMode: 'track', ...controls, skip, destroy } : undefined),
   } as unknown as Music;
   const interaction = {
     commandName,
     guildId: 'g',
     channelId,
-    user: { id: 'u' },
+    user: { id: user },
     client: { user: {} },
-    member: { voice: { channel: voiceChannel } },
+    member: { displayName: 'Ana', voice: { channel: voiceChannel } },
     memberPermissions: { has: () => admin },
     isChatInputCommand: () => true,
     isButton: () => false,
@@ -104,7 +114,8 @@ async function run(
     followUp: vi.fn(async (_content: unknown) => {}),
   };
   await handleCommand(interaction as unknown as Interaction, {
-    store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown, prefix,
+    store, fetchPatch, checkPatches, guide, music, cooldown, prefix,
+    comps: { tftactics: new CompSource(store, fetchComps), metatft: new CompSource(store, fetchMeta, Date.now, 'metatft') },
   });
   const answers = [interaction.reply, interaction.editReply, interaction.followUp].flatMap((call) => call.mock.calls.map(([content]) => content));
   const [answer] = answers.filter((content) => !(content as { files?: unknown })?.files) as { flags?: number; embeds?: { data: { fields: { value: string }[] } }[] }[];
@@ -215,6 +226,117 @@ describe('comandos', () => {
     expect((await run('/compo-double', { buscar: 'annie' })).text).toContain('ninguna tiene pareja: hace falta una Slow Roll');
   });
 
+  describe('/reparto', () => {
+    const names = ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu', 'Vayne', 'Mel', 'Zoe'];
+    const list = (count: number, extra = {}) => ({
+      patch: '19.2b', names, comps: names.slice(0, count).map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: [], ...extra })),
+    });
+    const people = (count: number) => Array.from({ length: count }, (_, i) => `Persona ${i + 1}`);
+
+    it('da una distinta a cada persona del canal, sin contar los bots', async () => {
+      fetchComps.mockResolvedValue(list(5));
+      const { answer, text } = await run('/reparto', {}, { voice: 'v', people: ['Ana', 'Bot', 'Luis', 'Eva'] });
+      const embeds = answer!.embeds!.map(({ data }) => data as { title?: string; author?: { name: string } });
+      expect(embeds.map(({ author }) => author!.name)).toEqual(['Ana', 'Luis', 'Eva']);
+      expect(new Set(embeds.map(({ title }) => title)).size).toBe(3);
+      expect(text).toContain('Reparto para 3, sin campeones repetidos');
+      expect(text).toContain('Otro reparto');
+    });
+
+    it('explica por qué no puede repartir', async () => {
+      fetchComps.mockResolvedValue(list(2));
+      expect((await run('/reparto')).text).toContain('Entra primero en un canal de voz');
+      expect((await run('/reparto', {}, { voice: 'v', people: ['Ana', 'Bot'] })).text).toContain('al menos dos personas');
+      expect((await run('/reparto', {}, { voice: 'v', people: people(9) })).text).toContain('caben 8');
+      expect((await run('/reparto', {}, { voice: 'v', people: people(3) })).text).toContain('solo hay 2 composiciones y sois 3');
+      expect((await run('/reparto', { tier: 'S' }, { voice: 'v', people: people(2) })).text).toContain('con esos filtros');
+    });
+
+    it('con ocho personas cabe en un mensaje', async () => {
+      const builds = Array.from({ length: 4 }, () => ({ champion: 'Annie', items: ['Un objeto con un nombre muy largo', 'Otro objeto con nombre largo', 'Y otro más todavía'] }));
+      fetchComps.mockResolvedValue(list(9, { champions: names, builds, traits: names }));
+      const { answer, text } = await run('/reparto', {}, { voice: 'v', people: people(8) });
+      expect(answer!.embeds).toHaveLength(8);
+      expect(answer!.embeds!.reduce((sum, { data }) => sum + embedLength(data as never), 0)).toBeLessThanOrEqual(6000);
+      expect(text).toContain('Código');
+      expect(text).toContain('coincidís en Annie');
+    });
+  });
+
+  it('/top-compo da las tres de mejor puesto medio, citando MetaTFT', async () => {
+    const comps = [4.3, 4.091, 4.5, 4.2].map((average) => ({ name: `La de ${average}`, tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: [], average }));
+    fetchMeta.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie'] });
+    const { answer, text } = await run('/top-compo');
+    const embeds = answer!.embeds!.map(({ data }) => data as { title?: string; description?: string; author?: { name: string } });
+    expect(embeds.map(({ title }) => title)).toEqual(['La de 4.091 (tier S)', 'La de 4.2 (tier S)', 'La de 4.3 (tier S)']);
+    expect(embeds[0]).toMatchObject({ author: { name: 'N.º 1' }, description: expect.stringMatching(/Puesto medio: 4,09\nParche 19\.2b, según \[MetaTFT\]/) });
+    expect(text).toContain('Las 3 composiciones');
+    expect(text).toContain('023f0000000000000000000000000000TFTSet19');
+  });
+
+  it('/fuente cambia la web de cada persona sin tocar la de las demás', async () => {
+    const list = (name: string) => ({ patch: '19.2b', comps: [{ name, tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: [] }], names: ['Annie'] });
+    fetchComps.mockResolvedValue(list('De TFTactics'));
+    fetchMeta.mockResolvedValue(list('De MetaTFT'));
+    expect((await run('/fuente')).text).toContain('salen de **TFTactics**');
+    const { text, hidden } = await run('/fuente', { web: 'metatft' });
+    expect(text).toContain('salen ahora de **MetaTFT**');
+    expect(hidden).toBe(true);
+    expect((await run('/fuente')).text).toContain('salen de **MetaTFT**');
+    const mine = await run('/compo');
+    expect(mine.text).toContain('De MetaTFT (tier S)');
+    expect(mine.text).toContain('según [MetaTFT]');
+    expect((await run('/compo', {}, { user: 'otra' })).text).toContain('De TFTactics (tier S)');
+    await run('/fuente', { web: 'tftactics' });
+    expect((await run('/compo')).text).toContain('De TFTactics (tier S)');
+  });
+
+  it('/top-compo avisa si no puede leer MetaTFT', async () => {
+    fetchMeta.mockRejectedValue(new Error('caída'));
+    const { text, hidden } = await run('/top-compo');
+    expect(text).toContain('No he podido leer las composiciones');
+    expect(hidden).toBe(true);
+  });
+
+  describe('fichas', () => {
+    const entry = (name: string, english: string) => ({ name, english, icon: 'https://example.com/a.png', text: 'Hace algo.' });
+    const champion = (name: string) => ({ ...entry(name, name), cost: 4, traits: ['Rock', 'Tirodiestro'], ability: 'Ritmo', hp: 850, mana: [0, 50], range: 5 });
+    const item = (name: string, english: string, recipe: string[] = []) => ({ ...entry(name, english), stats: 'PH +35%', recipe, makes: [] });
+    beforeEach(() => {
+      guide.mockReset().mockResolvedValue({
+        champions: [champion('Vayne'), champion('Akali K/DA'), champion('Akali True Damage')],
+        items: [
+          item('Guantelete enjoyado', 'Jeweled Gauntlet', ['Guantes', 'Vara']),
+          item('Guantelete enjoyado radiante', 'Radiant Jeweled Gauntlet'),
+          { ...item('Guantes', 'Sparring Gloves'), makes: [{ name: 'Guantelete enjoyado', other: 'Vara' }] },
+        ],
+      });
+    });
+
+    it('/campeon enseña la ficha, o pregunta cuál si hay varios', async () => {
+      const { text } = await run('/campeon', { nombre: 'vayne' });
+      for (const part of ['Vayne', '4 de oro', 'Rock y Tirodiestro', '0/50', 'Ritmo']) expect(text).toContain(part);
+      const several = await run('/campeon', { nombre: 'akali' });
+      expect(several.text).toContain('Akali K/DA y Akali True Damage');
+      expect(several.hidden).toBe(true);
+      expect((await run('/campeon', { nombre: 'patata' })).text).toContain('que se llame patata');
+    });
+
+    it('/objeto enseña la receta, y de un componente lo que se hace con él', async () => {
+      expect((await run('/objeto', { nombre: 'guantelete' })).text).toContain('Guantes + Vara');
+      expect((await run('/objeto', { nombre: 'radiante' })).text).toContain('No se fabrica');
+      const component = (await run('/objeto', { nombre: 'sparring gloves' })).text;
+      expect(component).toContain('**+ Vara**: Guantelete enjoyado');
+      expect(component).not.toContain('Hace algo');
+      expect((await run('/objeto', { nombre: 'patata' })).text).toContain('que se llame patata');
+    });
+
+    it('avisa si no puede leer los datos', async () => {
+      guide.mockRejectedValue(new Error('caída'));
+      expect((await run('/objeto', { nombre: 'vara' })).text).toContain('No he podido leer los datos del juego');
+    });
+  });
+
   it('/compo avisa si no hay ninguna lista', async () => {
     fetchComps.mockRejectedValue(new Error('caída'));
     expect((await run('/compo')).text).toContain('No he podido leer las composiciones');
@@ -316,6 +438,28 @@ describe('música', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it('/siguiente cuela una canción y dice cuándo va a sonar', async () => {
+    expect((await run('/siguiente', { cancion: 'mi canción' }, { voice: 'v' })).text).toContain('Añadida: **Canción**');
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'next');
+    playingIn = 'v';
+    // En estas pruebas se está repitiendo la canción que suena.
+    expect((await run('/siguiente', { cancion: 'mi canción' }, { voice: 'v' })).text).toContain('sonará cuando dejes de repetirla');
+  });
+
+  it('/adelanta va a ese momento, y avisa si no puede', async () => {
+    playingIn = 'v';
+    const seek = async (momento: string) => (await run('/adelanta', { momento }, { voice: 'v' })).text;
+    expect(await seek('1:30')).toContain('**Actual** sigue desde 1:30');
+    await seek('90');
+    await seek('0:01:30');
+    expect(controls.seek.mock.calls).toEqual([[90_000], [90_000], [90_000]]);
+    for (const wrong of ['1:75', 'uno', '-5', '1:2:3:4']) expect(await seek(wrong)).toContain('No entiendo ese momento');
+    expect(await seek('3:20')).toContain('dura 3:20');
+    seekable = false;
+    expect(await seek('1:30')).toContain('directos');
+    expect(controls.seek).toHaveBeenCalledTimes(3);
+  });
+
   it('/radio pide además seguir con canciones parecidas', async () => {
     const { text } = await run('/radio', { cancion: 'mi canción' }, { voice: 'v' });
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', 'mi canción', 'u', 'similar');
@@ -366,7 +510,7 @@ it('/pausa y .sigue no repiten lo que ya está hecho', async () => {
 it('/cola enseña diez canciones y cuántas faltan, aunque no estés en el canal de voz', async () => {
   expect((await run('/cola')).text).toContain('No está sonando nada');
   playingIn = 'v';
-  expect((await run('/cola')).text).toContain('Actual · 0:05\\n\\n1. Canción 1 · 1:01\\n2. Canción 2 · 1:01"');
+  expect((await run('/cola')).text).toContain('Actual · 3:20\\n\\n1. Canción 1 · 1:01\\n2. Canción 2 · 1:01"');
   waiting = Array.from({ length: 13 }, (_, i) => ({ info: { title: `C${i + 1}`, duration: 0 } }));
   const { text } = await run('/cola');
   expect(text).toContain('10. C10 · 0:00\\n… y 3 más');
@@ -491,7 +635,7 @@ describe('/canalmusica', () => {
     expect((await run('/canalmusica elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
     const music = commands.filter(({ group }) => group === 'music');
-    expect(music).toHaveLength(13);
+    expect(music).toHaveLength(16);
     for (const command of music) {
       const { text, hidden } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
       expect(text).toContain('tienes que ir a <#42>');
@@ -513,9 +657,81 @@ describe('/canalmusica', () => {
   });
 });
 
+describe('/lista', () => {
+  beforeEach(() => {
+    enqueueSongs.mockReset().mockImplementation(async (_channel, _text, songs: string[]) => songs.length);
+    playingIn = 'v';
+  });
+  const save = (nombre: string, options = {}) => run('/lista guardar', { nombre }, { voice: 'v', admin: false, ...options });
+
+  it('guarda la cola y la pone otro día, aunque el nombre no se escriba igual', async () => {
+    expect((await run('/lista ver')).text).toContain('`/lista guardar`');
+    expect((await save('  Días   de fiesta ')).text).toContain('Guardada la lista **Días de fiesta**. Canciones: 3.');
+    playingIn = null;
+    const { text } = await run('/lista poner', { nombre: 'dias de FIESTA' }, { voice: 'v', user: 'otra' });
+    expect(enqueueSongs).toHaveBeenCalledWith(expect.objectContaining({ id: 'v' }), '42', ['a', 'b', 'c'], 'otra');
+    expect(text).toContain('Añadida la lista **Días de fiesta**. Canciones: 3.');
+    expect((await run('/lista ver')).text).toContain('**Días de fiesta** · canciones: 3 · de <@u>');
+  });
+
+  it('avisa si no suena nada, si no existe, si no cabe entera o si falla', async () => {
+    playingIn = null;
+    expect((await save('una')).text).toContain('No está sonando nada');
+    playingIn = 'v';
+    await save('una');
+    expect(await run('/lista poner', { nombre: 'dos' }, { voice: 'v' })).toMatchObject({ hidden: true, text: expect.stringContaining('se llame dos') });
+    expect((await run('/lista poner', { nombre: 'una' })).text).toContain('Entra primero');
+    enqueueSongs.mockResolvedValueOnce(2);
+    expect((await run('/lista poner', { nombre: 'una' }, { voice: 'v' })).text).toContain('Añadidas 2 de las 3');
+    enqueueSongs.mockRejectedValueOnce(new Error('caído'));
+    expect((await run('/lista poner', { nombre: 'una' }, { voice: 'v' })).text).toContain('No he podido poner esa lista');
+  });
+
+  it('solo la cambia o la borra quien la guardó, o quien gestiona el servidor', async () => {
+    await save('🎉');
+    expect((await save('🎉', { user: 'otra' })).text).toContain('es de otra persona');
+    expect((await run('/lista borrar', { nombre: '🎉' }, { user: 'otra', admin: false })).text).toContain('es de otra persona');
+    expect((await save('🎉', { user: 'jefa', admin: true })).text).toContain('Actualizada');
+    expect(store.songList('g', '🎉')?.userId).toBe('u');
+    expect(store.songList('otro servidor', '🎉')).toBeUndefined();
+    expect((await run('/lista borrar', { nombre: '🎉' }, { admin: false })).text).toContain('Borrada');
+    expect(store.songLists('g')).toEqual([]);
+  });
+
+  it('suma la canción que suena, sin repetirla ni pasarse', async () => {
+    await save('una');
+    const add = (options = {}) => run('/lista añadir', { nombre: 'una' }, { voice: 'v', admin: false, ...options });
+    expect((await add()).text).toContain('ya está en la lista una');
+    songs = ['d', 'e'];
+    expect((await add({ user: 'otra' })).text).toContain('es de otra persona');
+    expect((await add()).text).toContain('Sumada **Actual** a la lista **una**. Canciones: 4.');
+    expect(store.songList('g', 'una')?.songs).toEqual(['a', 'b', 'c', 'd']);
+    store.saveSongList('g', { name: 'una', userId: 'u', songs: Array(500).fill('x') });
+    expect((await add()).text).toContain('ya tiene 500 canciones');
+    expect((await run('/lista añadir', { nombre: 'nada' }, { voice: 'v' })).text).toContain('se llame nada');
+  });
+
+  it('caben 25, y al escribir propone las que encajan', async () => {
+    for (let i = 1; i <= 25; i++) store.saveSongList('g', { name: `${'*'.repeat(47)} ${i}`, userId: 'u', songs: ['a'] });
+    expect((await save('otra')).text).toContain('Ya hay 25 listas');
+    // También caben en una tarjeta con los nombres más largos.
+    expect((await run('/lista ver')).hidden).toBe(false);
+    store.saveSongList('g', { name: 'Fiesta de Ana', userId: 'u', songs: ['a'] });
+    const propose = async (written: string, commandName = 'dev-lista') => {
+      const respond = vi.fn();
+      const interaction = { isAutocomplete: () => true, inCachedGuild: () => true, guildId: 'g', commandName, options: { getFocused: () => written }, respond };
+      await completeListName(interaction as unknown as Interaction, { store, prefix: 'dev-' });
+      return respond.mock.lastCall?.[0];
+    };
+    expect(await propose('ana')).toEqual([{ name: 'Fiesta de Ana', value: 'Fiesta de Ana' }]);
+    expect(await propose('')).toHaveLength(25);
+    expect(await propose('ana', 'lista')).toBeUndefined();
+  });
+});
+
 it('/ayuda cabe en los límites de Discord', async () => {
-  const { answer } = await run('/ayuda');
+  const { answer, text } = await run('/dev-ayuda', {}, { prefix: 'dev-' });
   const { fields } = answer!.embeds![0]!.data;
-  expect(fields).toHaveLength(3);
+  for (const { name } of commands) expect(text).toContain(`/dev-${name}`);
   for (const { value } of fields) expect(value.length).toBeLessThanOrEqual(1024);
 });

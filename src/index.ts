@@ -1,8 +1,10 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { Cooldown } from './commands/cooldown.js';
 import { Alerts, sendToOwner } from './alerts.js';
+import { handleChallengeButton } from './commands/challenge.js';
 import { handleCompButton } from './commands/compButton.js';
 import { commandData, commands, handleCommand } from './commands/index.js';
+import { completeListName } from './commands/lists.js';
 import { handleMusicButton } from './commands/musicButtons.js';
 import { loadConfig } from './config.js';
 import { Store } from './db/store.js';
@@ -11,6 +13,8 @@ import { explainStartupError } from './startupError.js';
 import { Music } from './music/music.js';
 import { CompSource } from './tft/comps.js';
 import { DiscordPublisher } from './tft/discordPublisher.js';
+import { fetchGuide, keepForADay } from './tft/guide.js';
+import { fetchMeta } from './tft/metatft.js';
 import { fetchLatestPatch, reuseForAMinute } from './tft/patch.js';
 import { PatchWatcher } from './tft/patchWatcher.js';
 import { fetchComps } from './tft/tftactics.js';
@@ -30,14 +34,19 @@ async function main(): Promise<void> {
   const music = new Music(client, store, config.lavalink, alerts);
   const fetchPatch = reuseForAMinute(alerts.watch('patches', fetchLatestPatch));
   const cooldown = new Cooldown();
-  const comps = new CompSource(store, alerts.watch('comps', fetchComps));
+  const comps = {
+    tftactics: new CompSource(store, alerts.watch('comps', fetchComps)),
+    metatft: new CompSource(store, alerts.watch('metaComps', fetchMeta), Date.now, 'metatft'),
+  };
   const watcher = new PatchWatcher(store, fetchPatch, new DiscordPublisher(client));
 
   client.on(Events.Error, (error) => console.error('Error de Discord:', error));
-  const services = { store, fetchPatch, comps, music, cooldown, prefix: config.prefix, checkPatches: () => watcher.check() };
+  const services = { store, fetchPatch, comps, guide: keepForADay(fetchGuide), music, cooldown, prefix: config.prefix, checkPatches: () => watcher.check() };
   client.on(Events.InteractionCreate, (interaction) => {
     handleCommand(interaction, services).catch((error) => console.error('Error al tratar un comando:', error));
-    handleCompButton(interaction, { store, comps }).catch((error) => console.error('Error al tratar un botón:', error));
+    completeListName(interaction, { store, prefix: config.prefix }).catch((error) => console.error('Error al proponer listas:', error));
+    handleCompButton(interaction, { store }).catch((error) => console.error('Error al tratar un botón:', error));
+    handleChallengeButton(interaction, { store }).catch((error) => console.error('Error al tratar un botón:', error));
     handleMusicButton(interaction, { store, music }).catch((error) => console.error('Error al tratar un botón:', error));
   });
   client.once(Events.ClientReady, (ready) => {
