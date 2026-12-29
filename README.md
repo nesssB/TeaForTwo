@@ -62,7 +62,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/reparto` | Da una composición distinta a cada persona de tu canal de voz, de dos a ocho, repitiendo los menos campeones posibles. Admite `tier` y `evitar` |
 | `/reto` | Te da una composición con una condición para complicarte la partida, y un botón para marcar que la has cumplido |
 | `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
-| `/fuente [web]` | Elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
+| `/fuente [web]` | Elige si tus composiciones salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
 | `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
 | `/objeto <nombre>` | Ficha de un objeto: qué hace y su receta. De un componente, lo que se fabrica con él |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |

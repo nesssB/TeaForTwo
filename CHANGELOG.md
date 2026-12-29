@@ -30,7 +30,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### ⬡ Composiciones
 
 - `/top-compo` da las tres composiciones con mejor puesto medio en clasificatoria, según MetaTFT.
-- `/fuente` elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT. Cada persona tiene la suya.
+- `/fuente` elige si tus composiciones salen de TFTactics o de MetaTFT. Cada persona tiene la suya.
 - `/reparto` da una composición distinta a cada persona de tu canal de voz, repitiendo los menos campeones posibles.
 - `/reto` da una composición con una condición que se ve al acabar la partida, y un botón para marcar que la has cumplido. Lleva la cuenta de cada persona. 🏆
 

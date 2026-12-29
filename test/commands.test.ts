@@ -320,6 +320,7 @@ describe('comandos', () => {
       const component = (await run('/objeto', { nombre: 'sparring gloves' })).text;
       expect(component).toContain('**+ Vara**: Guantelete enjoyado');
       expect(component).not.toContain('Hace algo');
+      expect((await run('/objeto', { nombre: 'patata' })).text).toContain('que se llame patata');
     });
 
     it('avisa si no puede leer los datos', async () => {

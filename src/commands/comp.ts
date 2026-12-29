@@ -70,7 +70,7 @@ async function find<T>(comps: CompSource, filter: CompFilter, pick: (filter: Com
   if (filter.search && !(await comps.knows(filter.search))) {
     throw new UserError((await comps.knowsItem(filter.search)) ? 'comp.useItem' : 'comp.unknown', { search });
   }
-  if (filter.item && !(await comps.knowsItem(filter.item))) throw new UserError('comp.unknownItem', { item });
+  if (filter.item && !(await comps.knowsItem(filter.item))) throw new UserError('comp.unknownItem', { name: item });
   if (filter.avoid?.length && (await pick({ ...filter, avoid: undefined }))) throw new UserError('comp.noneAvoiding');
   // Hay composiciones, pero ninguna tiene con quién emparejarse.
   if (await comps.pick(filter)) throw new UserError('comp.noPair');

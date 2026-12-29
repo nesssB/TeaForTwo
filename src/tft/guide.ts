@@ -101,6 +101,8 @@ function readText(raw: string, values: Map<string, (number | null | undefined)[]
     .replace(/%i:(\w+)%/g, (_whole, icon: string) => (STATS[icon] ? t(STATS[icon]) : ''))
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]*>/g, '')
+    // Referencias a otros textos del juego, como "{Set19.Trait.Heavenscale.Tooltip}", que no vienen en los datos.
+    .replace(/\{[\w.]+\}/g, '')
     // Alguno viene escrito dos veces, para enseñarlo de dos formas en el juego.
     .replace(/([\d.,/]+%? \([^)]*\))\1/g, '$1');
   return decodeEntities(text)

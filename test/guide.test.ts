@@ -20,7 +20,7 @@ const read = (champions: ReturnType<typeof champion>[], items: ReturnType<typeof
 describe('fichas', () => {
   it('convierte la descripción en texto, con los valores de 1, 2 y 3 estrellas', () => {
     const desc =
-      'Inflige <magicDamage>@Damage@ (%i:scaleAP%)</magicDamage><rules>@Damage@ (%i:scaleAP%)</rules> de daño y cura un @heal*100@%.<br><br><b>Luego</b>&nbsp;@Both@ (%i:scaleAD%%i:scaleAP%), @Nada@.';
+      'Inflige <magicDamage>@Damage@ (%i:scaleAP%)</magicDamage><rules>@Damage@ (%i:scaleAP%)</rules> de daño y cura un @heal*100@%.<br><br><b>Luego</b>&nbsp;@Both@ (%i:scaleAD%%i:scaleAP%), {Set19.Trait.Otro_1}@Nada@.';
     const { champions } = read([
       champion('DA_Jax19', 'Jax', desc, [
         { name: 'Damage', value: [1, 190, 285, 450, 900] },
