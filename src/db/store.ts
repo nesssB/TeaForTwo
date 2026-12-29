@@ -50,6 +50,13 @@ export class Store {
       CREATE TABLE IF NOT EXISTS users (
         user_id TEXT PRIMARY KEY,
         comp_source TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS challenges_done (
+        message_id TEXT PRIMARY KEY,
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        challenge TEXT NOT NULL,
+        done_at INTEGER NOT NULL
       )
     `);
     // Columnas que les faltan a las bases de datos de versiones anteriores.
@@ -126,6 +133,15 @@ export class Store {
 
   setCompSource(userId: string, source: SourceName): void {
     this.db.prepare('INSERT OR REPLACE INTO users (user_id, comp_source) VALUES (?, ?)').run(userId, source);
+  }
+
+  /** Apunta el reto de ese mensaje, una sola vez aunque se pulse dos, y devuelve cuántos lleva esa persona en el servidor. */
+  completeChallenge(messageId: string, guildId: string, userId: string, challenge: string): number {
+    this.db
+      .prepare('INSERT OR IGNORE INTO challenges_done (message_id, guild_id, user_id, challenge, done_at) VALUES (?, ?, ?, ?, ?)')
+      .run(messageId, guildId, userId, challenge, Date.now());
+    const row = this.db.prepare('SELECT COUNT(*) AS count FROM challenges_done WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
+    return Number(row!.count);
   }
 
   wasUpdateAnnounced(guildId: string, key: string): boolean {

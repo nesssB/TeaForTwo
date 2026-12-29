@@ -56,7 +56,7 @@ function styleKey(style: string): string {
   return nameKey(style).replace(/^(slow|re)?roll/, 'reroll').replace('estandar', 'standard');
 }
 
-function isSlowRoll(style: string): boolean {
+export function isSlowRoll(style: string): boolean {
   return styleKey(style).startsWith('reroll');
 }
 

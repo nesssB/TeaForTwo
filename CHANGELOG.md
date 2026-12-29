@@ -6,13 +6,13 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.3.0
 
-- [ ] `/reto`: una composición con una condición, y un botón para marcar si la has cumplido.
 - [ ] `/siguiente`: colar una canción para que suene justo después de la que está puesta.
 - [ ] Listas del servidor: guardar la cola con un nombre y ponerla otro día.
 
 ### Para la 0.4.0
 
 - [ ] Avisar, en el hilo del parche, de las composiciones que entran o salen de S y A.
+- [ ] `/reto-top`: quién ha cumplido más retos en el servidor.
 - [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
 - [ ] `/letra`: la letra de la canción que suena.
 - [ ] Las canciones y artistas más escuchados del mes en el servidor.
@@ -21,6 +21,10 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - [ ] Página web para gestionar el bot.
 
+### Más adelante
+
+- [ ] Vincular la cuenta de Riot, verificada con el icono, para comprobar solos los retos que se ven al acabar la partida.
+
 ## [Sin publicar]
 
 ### ⬡ Composiciones
@@ -28,6 +32,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - `/top-compo` da las tres composiciones con mejor puesto medio en clasificatoria, según MetaTFT.
 - `/fuente` elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT. Cada persona tiene la suya.
 - `/reparto` da una composición distinta a cada persona de tu canal de voz, repitiendo los menos campeones posibles.
+- `/reto` da una composición con una condición para complicarte la partida, y un botón para marcar que la has cumplido. Lleva la cuenta de cada persona. 🏆
 
 ### ⬡ Fichas
 

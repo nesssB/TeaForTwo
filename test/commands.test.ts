@@ -86,7 +86,7 @@ async function run(
     channelId,
     user: { id: user },
     client: { user: {} },
-    member: { voice: { channel: voiceChannel } },
+    member: { displayName: 'Ana', voice: { channel: voiceChannel } },
     memberPermissions: { has: () => admin },
     isChatInputCommand: () => true,
     isButton: () => false,

@@ -60,6 +60,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/compo` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
 | `/reparto` | Da una composición distinta a cada persona de tu canal de voz, de dos a ocho, repitiendo los menos campeones posibles. Admite `tier` y `evitar` |
+| `/reto` | Te da una composición con una condición para complicarte la partida, y un botón para marcar que la has cumplido |
 | `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
 | `/fuente [web]` | Elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
 | `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
@@ -108,6 +109,8 @@ El código lo genera el bot en `src/tft/planner.ts` con el número de cada campe
 
 `/reparto` prueba 300 repartos al azar y se queda con el que menos campeones repite. Usa la web de quien pone el comando, y el botón "Otro reparto" reparte otra vez entre las mismas personas. Si las tarjetas no cupieran en un mensaje, saldrían sin objetos ni rasgos.
 
+`/reto` elige una condición que pegue con la composición. Se fía de lo que marca cada persona y lleva la cuenta de cuántos ha cumplido; solo puede marcarlo quien lo pidió. Para añadir una condición, pon una línea en `src/tft/challenges.ts` y su texto en `src/i18n/es.json`.
+
 ## Fichas
 
 Los datos de `/campeon` y `/objeto` salen de [CommunityDragon](https://www.communitydragon.org), un proyecto de fans que publica los archivos del juego, porque los de Riot no traen costes, habilidades ni recetas. El bot los lee como mucho una vez al día, cuando alguien usa uno de los dos comandos, y no los guarda: al reiniciarse los vuelve a leer. El nombre vale en español o en inglés, o una parte. Los valores que CommunityDragon no conoce salen como `?`.
@@ -155,7 +158,7 @@ De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un 
 
 La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
 
-Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido; no guarda lo que escriben.
+Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido, y los retos que ha cumplido cada una; no guarda lo que escriben.
 
 ## Desarrollo
 

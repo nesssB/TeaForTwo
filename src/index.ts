@@ -1,6 +1,7 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { Cooldown } from './commands/cooldown.js';
 import { Alerts, sendToOwner } from './alerts.js';
+import { handleChallengeButton } from './commands/challenge.js';
 import { handleCompButton } from './commands/compButton.js';
 import { commandData, commands, handleCommand } from './commands/index.js';
 import { handleMusicButton } from './commands/musicButtons.js';
@@ -43,6 +44,7 @@ async function main(): Promise<void> {
   client.on(Events.InteractionCreate, (interaction) => {
     handleCommand(interaction, services).catch((error) => console.error('Error al tratar un comando:', error));
     handleCompButton(interaction, { store }).catch((error) => console.error('Error al tratar un botón:', error));
+    handleChallengeButton(interaction, { store }).catch((error) => console.error('Error al tratar un botón:', error));
     handleMusicButton(interaction, { store, music }).catch((error) => console.error('Error al tratar un botón:', error));
   });
   client.once(Events.ClientReady, (ready) => {

@@ -53,7 +53,7 @@ async function readFilter({ interaction }: Context, comps: CompSource): Promise<
   return { tier: text('tier') as CompFilter['tier'], style: text('estilo'), search: text('buscar'), item: text('objeto'), avoid: avoid?.names };
 }
 
-function failed(error: unknown): never {
+export function failed(error: unknown): never {
   console.error('No hay composiciones:', error);
   throw new UserError('comp.failed');
 }

@@ -9,6 +9,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 import { type Translate, translator } from '../i18n/index.js';
+import { challengeCommand } from './challenge.js';
 import { checkChannel } from './channel.js';
 import { commandChannelCommand } from './commandChannel.js';
 import { compCommands } from './comp.js';
@@ -18,7 +19,7 @@ import { musicCommands } from './music.js';
 import { patchCommands } from './patch.js';
 import { type Command, type Services, UserError } from './types.js';
 
-export const commands: Command[] = [helpCommand, ...compCommands, ...guideCommands, ...patchCommands, ...musicCommands, commandChannelCommand];
+export const commands: Command[] = [helpCommand, ...compCommands, challengeCommand, ...guideCommands, ...patchCommands, ...musicCommands, commandChannelCommand];
 
 /** Lo que hay que registrar en Discord para que un comando salga al escribir "/". */
 export function commandData(command: Command, prefix: string, t: Translate): RESTPostAPIChatInputApplicationCommandsJSONBody {
