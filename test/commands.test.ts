@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { ApplicationCommandOptionType, ChannelType, DiscordjsErrorCodes, type Interaction } from 'discord.js';
+import { ApplicationCommandOptionType, ChannelType, Collection, DiscordjsErrorCodes, embedLength, type Interaction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cooldown } from '../src/commands/cooldown.js';
 import { commandData, commands, handleCommand } from '../src/commands/index.js';
@@ -63,11 +63,11 @@ type Values = Record<string, string | number>;
 async function run(
   command: string,
   values: Values = {},
-  { guild = true, user = 'u', admin = true, canWrite = true, voice = '', canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
+  { guild = true, user = 'u', admin = true, canWrite = true, voice = '', people = ['Ana'], canSpeak = true, channelId = '42', cooldown = new Cooldown(), prefix = '' } = {},
 ) {
   const [commandName, subcommand] = command.slice(1).split(' ');
   const send = vi.fn().mockResolvedValue({ id: 'm' });
-  const voiceChannel = voice ? { id: voice, client: { user: {} }, permissionsFor: () => ({ has: () => canSpeak }) } : null;
+  const voiceChannel = voice ? { id: voice, client: { user: {} }, members: new Collection(people.map((name) => [name, { displayName: name, user: { bot: name === 'Bot' } }])), permissionsFor: () => ({ has: () => canSpeak }) } : null;
   const music = {
     ready: lavalinkReady,
     enqueue,
@@ -216,6 +216,43 @@ describe('comandos', () => {
     const comps = ['Annie', 'Ashe'].map((name) => ({ name, tier: 'A', style: 'Fast 8', champions: [name], traits: [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
     expect((await run('/compo-double', { buscar: 'annie' })).text).toContain('ninguna tiene pareja: hace falta una Slow Roll');
+  });
+
+  describe('/reparto', () => {
+    const names = ['Annie', 'Ashe', 'Jax', 'Vi', 'Zac', 'Lulu', 'Vayne', 'Mel', 'Zoe'];
+    const list = (count: number, extra = {}) => ({
+      patch: '19.2b', names, comps: names.slice(0, count).map((name) => ({ name: `La de ${name}`, tier: 'A', style: 'Fast 8', champions: [name], traits: [], ...extra })),
+    });
+    const people = (count: number) => Array.from({ length: count }, (_, i) => `Persona ${i + 1}`);
+
+    it('da una distinta a cada persona del canal, sin contar los bots', async () => {
+      fetchComps.mockResolvedValue(list(5));
+      const { answer, text } = await run('/reparto', {}, { voice: 'v', people: ['Ana', 'Bot', 'Luis', 'Eva'] });
+      const embeds = answer!.embeds!.map(({ data }) => data as { title?: string; author?: { name: string } });
+      expect(embeds.map(({ author }) => author!.name)).toEqual(['Ana', 'Luis', 'Eva']);
+      expect(new Set(embeds.map(({ title }) => title)).size).toBe(3);
+      expect(text).toContain('Reparto para 3, sin campeones repetidos');
+      expect(text).toContain('Otro reparto');
+    });
+
+    it('explica por qué no puede repartir', async () => {
+      fetchComps.mockResolvedValue(list(2));
+      expect((await run('/reparto')).text).toContain('Entra primero en un canal de voz');
+      expect((await run('/reparto', {}, { voice: 'v', people: ['Ana', 'Bot'] })).text).toContain('al menos dos personas');
+      expect((await run('/reparto', {}, { voice: 'v', people: people(9) })).text).toContain('caben 8');
+      expect((await run('/reparto', {}, { voice: 'v', people: people(3) })).text).toContain('solo hay 2 composiciones y sois 3');
+      expect((await run('/reparto', { tier: 'S' }, { voice: 'v', people: people(2) })).text).toContain('con esos filtros');
+    });
+
+    it('con ocho personas cabe en un mensaje', async () => {
+      const builds = Array.from({ length: 4 }, () => ({ champion: 'Annie', items: ['Un objeto con un nombre muy largo', 'Otro objeto con nombre largo', 'Y otro más todavía'] }));
+      fetchComps.mockResolvedValue(list(9, { champions: names, builds, traits: names }));
+      const { answer, text } = await run('/reparto', {}, { voice: 'v', people: people(8) });
+      expect(answer!.embeds).toHaveLength(8);
+      expect(answer!.embeds!.reduce((sum, { data }) => sum + embedLength(data as never), 0)).toBeLessThanOrEqual(6000);
+      expect(text).toContain('Código');
+      expect(text).toContain('coincidís en Annie');
+    });
   });
 
   it('/top-compo da las tres de mejor puesto medio, citando MetaTFT', async () => {

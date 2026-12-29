@@ -59,6 +59,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/ayuda` | Muestra la lista de comandos |
 | `/compo` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
+| `/reparto` | Da una composición distinta a cada persona de tu canal de voz, de dos a ocho, repitiendo los menos campeones posibles. Admite `tier` y `evitar` |
 | `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
 | `/fuente [web]` | Elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
 | `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
@@ -104,6 +105,8 @@ Las dos webs están en inglés. Los nombres de objetos y rasgos en español son 
 Los estilos son los de TFTactics, también para las de MetaTFT. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 
 El código lo genera el bot en `src/tft/planner.ts` con el número de cada campeón. Esos números cambian con cada set: al salir uno nuevo hay que actualizar `SET` y `UNITS`. Mientras tanto, `/compo` funciona sin código.
+
+`/reparto` prueba 300 repartos al azar y se queda con el que menos campeones repite. Usa la web de quien pone el comando, y el botón "Otro reparto" reparte otra vez entre las mismas personas. Si las tarjetas no cupieran en un mensaje, saldrían sin objetos ni rasgos.
 
 ## Fichas
 

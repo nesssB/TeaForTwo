@@ -195,6 +195,22 @@ describe('CompSource', () => {
     expect(await comps.pick()).toMatchObject({ name: 'sin traducir', translations: { es } });
   });
 
+  it('pickDeal busca el reparto que menos campeones repite y, si puede, con composiciones nuevas', async () => {
+    const comp = (name: string, ...champions: string[]) => ({ name, tier: 'A' as const, style: null, champions, traits: [] });
+    fetchComps.mockResolvedValue({ patch: '19.2', names: [], comps: [comp('a', 'Annie', 'Ashe'), comp('b', 'Ashe', 'Jax'), comp('c', 'Jax', 'Vi'), comp('d', 'Annie', 'Ashe')] });
+    const comps = source();
+    const deal = async (people: number, seen: string[] = []) => {
+      const { picked, shared } = await comps.pickDeal(people, { seen });
+      return { names: picked.map(({ name }) => name).sort().join(''), shared: shared.sort() };
+    };
+    for (let i = 0; i < 10; i++) {
+      expect(['ac', 'cd']).toContain((await deal(2)).names);
+      expect(await deal(2, ['a', 'c'])).toEqual({ names: 'cd', shared: [] });
+    }
+    expect(await deal(4)).toEqual({ names: 'abcd', shared: ['Annie', 'Ashe', 'Jax'] });
+    expect((await comps.pickDeal(9)).picked).toHaveLength(4);
+  });
+
   it('filtra por rasgo activo y distingue lo que no existe', async () => {
     const [first] = list('una').comps;
     fetchComps.mockResolvedValue({ patch: '19.2', comps: [{ ...first!, traits: ['Pentakill'] }], names: ['Annie', 'Pentakill', 'Rock'] });

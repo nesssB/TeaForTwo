@@ -6,7 +6,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.3.0
 
-- [ ] `/reparto`: una composición distinta para cada persona del canal de voz, pisándose lo menos posible.
 - [ ] `/reto`: una composición con una condición, y un botón para marcar si la has cumplido.
 - [ ] `/siguiente`: colar una canción para que suene justo después de la que está puesta.
 - [ ] Listas del servidor: guardar la cola con un nombre y ponerla otro día.
@@ -28,6 +27,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - `/top-compo` da las tres composiciones con mejor puesto medio en clasificatoria, según MetaTFT.
 - `/fuente` elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT. Cada persona tiene la suya.
+- `/reparto` da una composición distinta a cada persona de tu canal de voz, repitiendo los menos campeones posibles.
 
 ### ⬡ Fichas
 

@@ -85,6 +85,9 @@ function itemsOf(comp: Comp): string[] {
   return comp.builds?.flatMap((build) => build.items) ?? [];
 }
 
+/** Cuántos repartos se prueban al azar para quedarse con el mejor. Con ocho personas tarda pocos milisegundos. */
+const DEALS = 300;
+
 /** Las palabras que se prueban juntas al leer varios nombres seguidos; el más largo tiene cuatro. */
 const MAX_WORDS = 5;
 
@@ -172,6 +175,41 @@ export class CompSource {
     const fresh = best.filter((_pair, i) => counts[i] === Math.min(...counts));
     const pair = fresh[Math.floor(random() * fresh.length)];
     return pair ? { ...pair, total: best.length } : null;
+  }
+
+  /**
+   * Una composición distinta para cada persona, con los menos campeones repetidos que encuentre y, a igualdad, con
+   * las menos ya enseñadas. Si no hay para todas, da las que haya. `shared` son los campeones que se repiten.
+   */
+  async pickDeal(people: number, filter: CompFilter = {}, random = Math.random): Promise<{ picked: PickedComp[]; shared: string[]; total: number }> {
+    const { matching } = await this.candidates(filter);
+    const { seen = [] } = filter;
+    const any = <T>(list: T[]) => list[Math.floor(random() * list.length)]!;
+    const deal = () => {
+      const picked: PickedComp[] = [];
+      const used = new Map<string, number>();
+      while (picked.length < Math.min(people, matching.length)) {
+        const left = matching.filter((comp) => !picked.includes(comp));
+        const costs = left.map(({ champions }) => champions.reduce((sum, champion) => sum + (used.get(champion) ?? 0), 0));
+        const least = Math.min(...costs);
+        const comp = any(left.filter((_comp, i) => costs[i] === least));
+        picked.push(comp);
+        for (const champion of comp.champions) used.set(champion, (used.get(champion) ?? 0) + 1);
+      }
+      const shared = [...used].filter(([, times]) => times > 1);
+      return {
+        picked,
+        shared: shared.map(([champion]) => champion),
+        overlap: shared.reduce((sum, [, times]) => sum + times - 1, 0),
+        repeated: picked.filter(({ name }) => seen.includes(name)).length,
+      };
+    };
+    let best = deal();
+    for (let i = 1; i < DEALS; i++) {
+      const next = deal();
+      if (next.overlap < best.overlap || (next.overlap === best.overlap && next.repeated < best.repeated)) best = next;
+    }
+    return { picked: best.picked, shared: best.shared, total: matching.length };
   }
 
   /**
