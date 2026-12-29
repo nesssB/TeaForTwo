@@ -71,6 +71,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
 | `/radio-añadir <artista>` | Suma otro artista a la radio de artista que está puesta, hasta ocho. Las canciones van alternando entre todos |
 | `/salta` | Pasa a la siguiente canción |
+| `/adelanta <momento>` | Va a ese momento de la canción que suena, como `1:30` o `90` (segundos). También vale para volver atrás. En los directos no se puede |
 | `/pausa` y `/sigue` | Pausan la música y la reanudan |
 | `/cola` | Muestra la canción que suena y las diez siguientes |
 | `/volumen [nivel]` | Cambia el volumen, de 0 a 100, que se recuerda para la próxima vez; sin número, dice cuál es |
@@ -78,6 +79,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual |
 | `/repite <modo>` | Repite la canción que suena o toda la cola, o deja de repetir. Al repetir la cola, cada canción que acaba vuelve al final |
 | `/lista guardar <nombre>` | Guarda con ese nombre la canción que suena y las que esperan. Si la lista ya es tuya, la actualiza |
+| `/lista añadir <nombre>` | Suma la canción que suena al final de esa lista, si no estaba ya. Solo quien la guardó o quien tenga Gestionar servidor |
 | `/lista poner <nombre>` | Añade a la cola las canciones de esa lista. Puede ponerla cualquiera |
 | `/lista ver` | Muestra las listas del servidor, cuántas canciones tienen y de quién son |
 | `/lista borrar <nombre>` | Borra una lista. Solo quien la guardó o quien tenga Gestionar servidor |

@@ -2,7 +2,8 @@ import { EmbedBuilder, type Interaction, PermissionFlagsBits, type SlashCommandS
 import type { SongList } from '../db/store.js';
 import type { Translate } from '../i18n/index.js';
 import { matchNames } from '../tft/names.js';
-import { COLORS, plainText } from '../ui.js';
+import { COLORS, plainText, shortTitle } from '../ui.js';
+import { MAX_QUEUE } from '../music/music.js';
 import { activePlayer, readyChannel } from './music.js';
 import { type Command, type Context, type Services, UserError } from './types.js';
 
@@ -46,6 +47,20 @@ async function save(context: Context): Promise<void> {
   await reply(t(before ? 'list.replaced' : 'list.saved', { name: plainText(name), count: songs.length }));
 }
 
+/** Suma la canción que suena al final de la lista. */
+async function append(context: Context): Promise<void> {
+  const { interaction, music, reply, store, t } = context;
+  const player = activePlayer(music, interaction.guildId, interaction.member);
+  const list = savedList(context);
+  checkOwner(context, list);
+  const [song] = music.songs(player);
+  const names = { name: plainText(list.name), title: shortTitle(player.queue.current?.info.title ?? '?') };
+  if (!song || list.songs.includes(song)) throw new UserError('list.repeated', names);
+  if (list.songs.length >= MAX_QUEUE) throw new UserError('list.songsFull', { ...names, max: String(MAX_QUEUE) });
+  store.saveSongList(interaction.guildId, { ...list, songs: [...list.songs, song] });
+  await reply(t('list.appended', { ...names, count: list.songs.length + 1 }));
+}
+
 async function play(context: Context): Promise<void> {
   const { interaction, music, reply, t } = context;
   const { name, songs } = savedList(context);
@@ -72,7 +87,7 @@ async function remove(context: Context): Promise<void> {
   await reply(t('list.deleted', { name: plainText(list.name) }));
 }
 
-const actions: Record<string, (context: Context) => Promise<void>> = { guardar: save, poner: play, ver: show, borrar: remove };
+const actions: Record<string, (context: Context) => Promise<void>> = { guardar: save, añadir: append, poner: play, ver: show, borrar: remove };
 
 export const listCommand: Command = {
   name: NAME,
@@ -82,6 +97,7 @@ export const listCommand: Command = {
   options: (builder, t) =>
     builder
       .addSubcommand((sub) => nameOption(sub.setName('guardar').setDescription(t('option.listSave')), t))
+      .addSubcommand((sub) => nameOption(sub.setName('añadir').setDescription(t('option.listAppend')), t))
       .addSubcommand((sub) => nameOption(sub.setName('poner').setDescription(t('option.listPlay')), t))
       .addSubcommand((sub) => sub.setName('ver').setDescription(t('option.listShow')))
       .addSubcommand((sub) => nameOption(sub.setName('borrar').setDescription(t('option.listDelete')), t)),

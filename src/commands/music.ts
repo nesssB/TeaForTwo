@@ -1,7 +1,7 @@
 import type { GuildMember, SlashCommandBuilder, VoiceBasedChannel } from 'discord.js';
 import type { Player, RepeatMode, SearchResult } from 'lavalink-client';
 import { type EnqueueMode, MAX_QUEUE, Music } from '../music/music.js';
-import { joinNames, queueEmbed, shortTitle } from '../ui.js';
+import { formatDuration, joinNames, queueEmbed, shortTitle } from '../ui.js';
 import type { Translate } from '../i18n/index.js';
 import { channelOptions, TEXT_CHANNELS, usableChannel } from './channel.js';
 import { type Command, type Context, UserError } from './types.js';
@@ -66,6 +66,12 @@ function artistOption(builder: SlashCommandBuilder, t: Translate) {
 
 function songOption(builder: SlashCommandBuilder, t: Translate) {
   return builder.addStringOption((option) => option.setName('cancion').setDescription(t('option.song')).setMaxLength(500).setRequired(true));
+}
+
+/** "1:30" y "90" son 90 000 ms; null si no es un momento. */
+function readTime(text: string): number | null {
+  if (!/^\d{1,5}(:[0-5]?\d){0,2}$/.test(text)) return null;
+  return text.split(':').reduce((total, part) => total * 60 + Number(part), 0) * 1000;
 }
 
 export const musicCommands: Command[] = [
@@ -151,6 +157,23 @@ export const musicCommands: Command[] = [
       // false: con una sola canción en la cola, saltar equivale a terminar.
       await activePlayer(music, interaction.guildId, interaction.member).skip(0, false);
       await reply(t('music.skipped'));
+    },
+  },
+  {
+    name: 'adelanta',
+    group: 'music',
+    help: 'help.adelanta',
+    options: (builder, t) =>
+      builder.addStringOption((option) => option.setName('momento').setDescription(t('option.moment')).setMaxLength(10).setRequired(true)),
+    async run({ interaction, reply, music, t }) {
+      const player = activePlayer(music, interaction.guildId, interaction.member);
+      const { duration = 0, isSeekable, isStream, title = '?' } = player.queue.current!.info;
+      if (!isSeekable || isStream) throw new UserError('music.notSeekable');
+      const moment = readTime(interaction.options.getString('momento', true).trim());
+      if (moment === null) throw new UserError('music.momentUnknown');
+      if (moment >= duration) throw new UserError('music.momentLate', { duration: formatDuration(duration) });
+      await player.seek(moment);
+      await reply(t('music.seeked', { title: shortTitle(title), moment: formatDuration(moment) }));
     },
   },
   {
