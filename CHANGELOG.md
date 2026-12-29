@@ -7,10 +7,17 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### Para la 0.3.0
 
 - [ ] Composiciones: las tres mejores del momento, con `/top-compo`.
+- [ ] Elegir de dónde salen tus composiciones, TFTactics o MetaTFT, con `/fuente`.
 
-### Más adelante
+### Para la 0.5.0
 
 - [ ] Página web para gestionar el bot.
+
+## [Sin publicar]
+
+### ⬡ Composiciones
+
+- El bot ya sabe leer las composiciones de MetaTFT, con su puesto medio en partidas reales. Todavía no las usa ningún comando.
 
 ## [0.2.0] - 2026-12-28
 

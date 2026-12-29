@@ -15,6 +15,8 @@ export interface Comp {
   traits: string[];
   /** Objetos recomendados para los carries y el tanque principal. No está en las listas guardadas por versiones anteriores. */
   builds?: Build[];
+  /** Puesto medio en que acaba, del 1 al 8. Solo lo da MetaTFT. */
+  average?: number;
 }
 
 export interface Build {
@@ -93,6 +95,9 @@ function findNames(search: string, kind: NameKind, names: string[], translations
   return names.filter((name) => written(name).some((text) => found.includes(text)));
 }
 
+/** De dónde sale una lista. */
+export type SourceName = 'tftactics' | 'metatft';
+
 const DAY = 24 * 60 * 60_000;
 const RETRY = 60 * 60_000;
 /** Súbelo al cambiar lo que se guarda en la lista, para que se vuelva a leer. */
@@ -107,6 +112,7 @@ export class CompSource {
     private readonly store: Store,
     private readonly fetchComps: () => Promise<CompList>,
     private readonly now = Date.now,
+    private readonly source: SourceName = 'tftactics',
   ) {}
 
   /** Una composición al azar, o null si ninguna cumple el filtro. */
@@ -234,7 +240,7 @@ export class CompSource {
   }
 
   private saved() {
-    const list = this.store.compList();
+    const list = this.store.compList(this.source);
     // Las listas guardadas antes de poder filtrar no tienen nombres ni rasgos: hay que leerlas otra vez.
     if (!list?.value.names) return null;
     // Una lista incompleta sirve si la web falla, pero hay que intentar leerla ya.
@@ -249,10 +255,10 @@ export class CompSource {
         list.translations = this.saved()?.value.translations;
         this.nextTry = this.now() + RETRY;
       }
-      this.store.saveCompList({ ...list, format: FORMAT }, this.now());
+      this.store.saveCompList(this.source, { ...list, format: FORMAT }, this.now());
     } catch (error) {
       this.nextTry = this.now() + RETRY;
-      console.error('No se pudieron leer las composiciones; se reintentará en una hora:', error);
+      console.error(`No se pudieron leer las composiciones de ${this.source}; se reintentará en una hora:`, error);
     }
   }
 }

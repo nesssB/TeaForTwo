@@ -143,7 +143,7 @@ describe('CompSource', () => {
   });
 
   it('renueva ya una lista guardada por una versión anterior, pero la usa si la web falla', async () => {
-    store.saveCompList(list('antigua'), time);
+    store.saveCompList('tftactics', list('antigua'), time);
     fetchComps.mockRejectedValueOnce(new Error('caída'));
     const comps = source();
     expect((await comps.pick())?.name).toBe('antigua');
@@ -246,7 +246,7 @@ describe('CompSource', () => {
   });
 
   it('vuelve a leer una lista guardada antes de que hubiera filtros', async () => {
-    store.saveCompList({ patch: '19.2b', comps: [] } as unknown as CompList, time);
+    store.saveCompList('tftactics', { patch: '19.2b', comps: [] } as unknown as CompList, time);
     expect((await source().pick())?.name).toBe('primera');
   });
 

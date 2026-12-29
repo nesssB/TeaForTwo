@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { CompList } from '../tft/comps.js';
+import type { CompList, SourceName } from '../tft/comps.js';
 
 export interface GuildSettings {
   guildId: string;
@@ -42,8 +42,8 @@ export class Store {
         update_key TEXT NOT NULL,
         PRIMARY KEY (guild_id, update_key)
       );
-      CREATE TABLE IF NOT EXISTS comp_list (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
+      CREATE TABLE IF NOT EXISTS comp_lists (
+        source TEXT PRIMARY KEY,
         value TEXT NOT NULL,
         saved_at INTEGER NOT NULL
       )
@@ -53,6 +53,13 @@ export class Store {
     const added = { patch_message_id: 'TEXT', music_channel_id: 'TEXT', command_channel_id: 'TEXT', volume: 'INTEGER NOT NULL DEFAULT 60' };
     for (const [name, type] of Object.entries(added)) {
       if (!columns.some((column) => column.name === name)) this.db.exec(`ALTER TABLE guilds ADD COLUMN ${name} ${type}`);
+    }
+    // Hasta la 0.2.0 solo había una lista, la de TFTactics.
+    if (this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'comp_list'").get()) {
+      this.db.exec(`
+        INSERT OR IGNORE INTO comp_lists (source, value, saved_at) SELECT 'tftactics', value, saved_at FROM comp_list;
+        DROP TABLE comp_list
+      `);
     }
   }
 
@@ -117,16 +124,16 @@ export class Store {
     this.db.prepare('INSERT OR IGNORE INTO announced_updates (guild_id, update_key) VALUES (?, ?)').run(guildId, key);
   }
 
-  /** Última lista de composiciones leída, común a todos los servidores. */
-  compList(): { value: CompList; savedAt: number } | null {
-    const row = this.db.prepare('SELECT value, saved_at FROM comp_list WHERE id = 1').get();
+  /** Última lista de composiciones leída de esa web, común a todos los servidores. */
+  compList(source: SourceName): { value: CompList; savedAt: number } | null {
+    const row = this.db.prepare('SELECT value, saved_at FROM comp_lists WHERE source = ?').get(source);
     return row ? { value: JSON.parse(String(row.value)) as CompList, savedAt: Number(row.saved_at) } : null;
   }
 
-  saveCompList(value: CompList, savedAt: number): void {
+  saveCompList(source: SourceName, value: CompList, savedAt: number): void {
     this.db
-      .prepare('INSERT OR REPLACE INTO comp_list (id, value, saved_at) VALUES (1, ?, ?)')
-      .run(JSON.stringify(value), savedAt);
+      .prepare('INSERT OR REPLACE INTO comp_lists (source, value, saved_at) VALUES (?, ?, ?)')
+      .run(source, JSON.stringify(value), savedAt);
   }
 
   close(): void {
