@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkd
 import type { RepeatMode, TrackInfo } from 'lavalink-client';
 import type { Translate } from './i18n/index.js';
 import type { Build, PickedComp, SourceName } from './tft/comps.js';
+import type { GuideChampion, GuideItem } from './tft/guide.js';
 import { META_URL } from './tft/metatft.js';
 import type { Patch } from './tft/patch.js';
 import type { PatchUpdate } from './tft/patchUpdates.js';
@@ -141,6 +142,36 @@ export function againButton(label: string, id: string): ActionRowBuilder<ButtonB
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(COMP_BUTTON + id).setEmoji('🎲').setLabel(label).setStyle(ButtonStyle.Secondary),
   );
+}
+
+/** Lo que comparten las dos fichas. */
+function guideEmbed(t: Translate, { name, icon }: { name: string; icon: string }, text: string, footer: string): EmbedBuilder {
+  const embed = new EmbedBuilder().setColor(COLORS.primary).setTitle(plainText(name)).setThumbnail(icon).setFooter({ text: footer });
+  if (text) embed.setDescription(shorten(text, 3500));
+  return embed;
+}
+
+export function championEmbed(t: Translate, locale: string, champion: GuideChampion): EmbedBuilder {
+  const [initial, needed] = champion.mana;
+  return guideEmbed(t, champion, `**${escapeMarkdown(champion.ability)}**\n${escapeMarkdown(champion.text)}`, t('guide.championSource')).addFields(
+    { name: t('guide.cost'), value: t('guide.gold', { cost: champion.cost }), inline: true },
+    { name: t('guide.traits'), value: escapeMarkdown(joinNames(champion.traits, locale)) || '-', inline: true },
+    { name: t('guide.range'), value: String(champion.range), inline: true },
+    { name: t('guide.hp'), value: String(champion.hp), inline: true },
+    { name: t('guide.mana'), value: needed > 0 ? `${initial}/${needed}` : t('guide.noMana'), inline: true },
+  );
+}
+
+export function itemEmbed(t: Translate, { stats, text, recipe, makes, ...item }: GuideItem): EmbedBuilder {
+  // El texto de los componentes solo repite lo que suman.
+  const effect = stats && makes.length > 0 ? '' : escapeMarkdown(text);
+  const about = [stats && `**${escapeMarkdown(stats)}**`, effect].filter(Boolean).join('\n');
+  const embed = guideEmbed(t, item, about, t('guide.source'));
+  if (makes.length > 0) {
+    const lines = makes.map(({ name, other }) => `**+ ${escapeMarkdown(other)}**: ${escapeMarkdown(name)}`);
+    return embed.addFields({ name: t('guide.makes'), value: shorten(lines.join('\n'), 1000) });
+  }
+  return embed.addFields({ name: t('guide.recipe'), value: recipe.length > 0 ? escapeMarkdown(recipe.join(' + ')) : t('guide.noRecipe') });
 }
 
 /** Las webs de las que salen las composiciones. */

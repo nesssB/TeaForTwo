@@ -4,6 +4,20 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ## TO-DO
 
+### Para la 0.3.0
+
+- [ ] `/reparto`: una composición distinta para cada persona del canal de voz, pisándose lo menos posible.
+- [ ] `/reto`: una composición con una condición, y un botón para marcar si la has cumplido.
+- [ ] `/siguiente`: colar una canción para que suene justo después de la que está puesta.
+- [ ] Listas del servidor: guardar la cola con un nombre y ponerla otro día.
+
+### Para la 0.4.0
+
+- [ ] Avisar, en el hilo del parche, de las composiciones que entran o salen de S y A.
+- [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
+- [ ] `/letra`: la letra de la canción que suena.
+- [ ] Las canciones y artistas más escuchados del mes en el servidor.
+
 ### Para la 0.5.0
 
 - [ ] Página web para gestionar el bot.
@@ -14,6 +28,11 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 - `/top-compo` da las tres composiciones con mejor puesto medio en clasificatoria, según MetaTFT.
 - `/fuente` elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT. Cada persona tiene la suya.
+
+### ⬡ Fichas
+
+- `/campeon` enseña el coste, los rasgos y la habilidad de un campeón.
+- `/objeto` enseña qué hace un objeto y su receta o, si es un componente, lo que se fabrica con él.
 
 ### ⬡ Mantenimiento
 

@@ -41,7 +41,7 @@ interface Stats {
 }
 
 /** Riot llama igual a las dos Akali y Nunu lleva a Willump: se usan los nombres de TFTactics, que son los del creador de equipos. */
-const NAMES: Record<string, string> = {
+export const NAMES: Record<string, string> = {
   DA_AkaliKDA19: 'Akali K/DA',
   DA_Akali_TrueDamage19: 'Akali True Damage',
   DA_Nunu19: 'Nunu',

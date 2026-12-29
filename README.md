@@ -61,6 +61,8 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
 | `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
 | `/fuente [web]` | Elige si tus `/compo` y `/compo-double` salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
+| `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
+| `/objeto <nombre>` | Ficha de un objeto: qué hace y su receta. De un componente, lo que se fabrica con él |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
@@ -102,6 +104,10 @@ Las dos webs están en inglés. Los nombres de objetos y rasgos en español son 
 Los estilos son los de TFTactics, también para las de MetaTFT. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 
 El código lo genera el bot en `src/tft/planner.ts` con el número de cada campeón. Esos números cambian con cada set: al salir uno nuevo hay que actualizar `SET` y `UNITS`. Mientras tanto, `/compo` funciona sin código.
+
+## Fichas
+
+Los datos de `/campeon` y `/objeto` salen de [CommunityDragon](https://www.communitydragon.org), un proyecto de fans que publica los archivos del juego, porque los de Riot no traen costes, habilidades ni recetas. El bot los lee como mucho una vez al día, cuando alguien usa uno de los dos comandos, y no los guarda: al reiniciarse los vuelve a leer. El nombre vale en español o en inglés, o una parte. Los valores que CommunityDragon no conoce salen como `?`.
 
 ## Música
 

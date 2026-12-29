@@ -23,6 +23,7 @@ const fetchPatch = vi.fn();
 const checkPatches = vi.fn();
 const fetchComps = vi.fn();
 const fetchMeta = vi.fn();
+const guide = vi.fn();
 const enqueue = vi.fn();
 const skip = vi.fn();
 const destroy = vi.fn();
@@ -105,7 +106,7 @@ async function run(
     followUp: vi.fn(async (_content: unknown) => {}),
   };
   await handleCommand(interaction as unknown as Interaction, {
-    store, fetchPatch, checkPatches, music, cooldown, prefix,
+    store, fetchPatch, checkPatches, guide, music, cooldown, prefix,
     comps: { tftactics: new CompSource(store, fetchComps), metatft: new CompSource(store, fetchMeta, Date.now, 'metatft') },
   });
   const answers = [interaction.reply, interaction.editReply, interaction.followUp].flatMap((call) => call.mock.calls.map(([content]) => content));
@@ -250,6 +251,44 @@ describe('comandos', () => {
     const { text, hidden } = await run('/top-compo');
     expect(text).toContain('No he podido leer las composiciones');
     expect(hidden).toBe(true);
+  });
+
+  describe('fichas', () => {
+    const entry = (name: string, english: string) => ({ name, english, icon: 'https://example.com/a.png', text: 'Hace algo.' });
+    const champion = (name: string) => ({ ...entry(name, name), cost: 4, traits: ['Rock', 'Tirodiestro'], ability: 'Ritmo', hp: 850, mana: [0, 50], range: 5 });
+    const item = (name: string, english: string, recipe: string[] = []) => ({ ...entry(name, english), stats: 'PH +35%', recipe, makes: [] });
+    beforeEach(() => {
+      guide.mockReset().mockResolvedValue({
+        champions: [champion('Vayne'), champion('Akali K/DA'), champion('Akali True Damage')],
+        items: [
+          item('Guantelete enjoyado', 'Jeweled Gauntlet', ['Guantes', 'Vara']),
+          item('Guantelete enjoyado radiante', 'Radiant Jeweled Gauntlet'),
+          { ...item('Guantes', 'Sparring Gloves'), makes: [{ name: 'Guantelete enjoyado', other: 'Vara' }] },
+        ],
+      });
+    });
+
+    it('/campeon enseña la ficha, o pregunta cuál si hay varios', async () => {
+      const { text } = await run('/campeon', { nombre: 'vayne' });
+      for (const part of ['Vayne', '4 de oro', 'Rock y Tirodiestro', '0/50', 'Ritmo']) expect(text).toContain(part);
+      const several = await run('/campeon', { nombre: 'akali' });
+      expect(several.text).toContain('Akali K/DA y Akali True Damage');
+      expect(several.hidden).toBe(true);
+      expect((await run('/campeon', { nombre: 'patata' })).text).toContain('que se llame patata');
+    });
+
+    it('/objeto enseña la receta, y de un componente lo que se hace con él', async () => {
+      expect((await run('/objeto', { nombre: 'guantelete' })).text).toContain('Guantes + Vara');
+      expect((await run('/objeto', { nombre: 'radiante' })).text).toContain('No se fabrica');
+      const component = (await run('/objeto', { nombre: 'sparring gloves' })).text;
+      expect(component).toContain('**+ Vara**: Guantelete enjoyado');
+      expect(component).not.toContain('Hace algo');
+    });
+
+    it('avisa si no puede leer los datos', async () => {
+      guide.mockRejectedValue(new Error('caída'));
+      expect((await run('/objeto', { nombre: 'vara' })).text).toContain('No he podido leer los datos del juego');
+    });
   });
 
   it('/compo avisa si no hay ninguna lista', async () => {
