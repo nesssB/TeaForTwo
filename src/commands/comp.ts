@@ -116,7 +116,23 @@ function compCommand(name: string, help: MessageKey, search: CompSearch): Comman
   };
 }
 
+const TOP = 3;
+
+const topCommand: Command = {
+  name: 'top-compo',
+  help: 'help.top-compo',
+  slow: true,
+  async run({ metaComps, reply, settings: { locale }, t }) {
+    const best = await metaComps.best(TOP).catch(failed);
+    await reply({
+      content: t('comp.top', { count: best.length }),
+      embeds: best.map((comp, i) => compEmbed(t, locale, comp).setAuthor({ name: t('comp.rank', { number: i + 1 }) })),
+    });
+  },
+};
+
 export const compCommands: Command[] = [
   compCommand('compo', 'help.compo', searchComps),
   compCommand('compo-double', 'help.compo-double', searchPair),
+  topCommand,
 ];

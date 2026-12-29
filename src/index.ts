@@ -11,6 +11,7 @@ import { explainStartupError } from './startupError.js';
 import { Music } from './music/music.js';
 import { CompSource } from './tft/comps.js';
 import { DiscordPublisher } from './tft/discordPublisher.js';
+import { fetchMeta } from './tft/metatft.js';
 import { fetchLatestPatch, reuseForAMinute } from './tft/patch.js';
 import { PatchWatcher } from './tft/patchWatcher.js';
 import { fetchComps } from './tft/tftactics.js';
@@ -31,10 +32,11 @@ async function main(): Promise<void> {
   const fetchPatch = reuseForAMinute(alerts.watch('patches', fetchLatestPatch));
   const cooldown = new Cooldown();
   const comps = new CompSource(store, alerts.watch('comps', fetchComps));
+  const metaComps = new CompSource(store, alerts.watch('metaComps', fetchMeta), Date.now, 'metatft');
   const watcher = new PatchWatcher(store, fetchPatch, new DiscordPublisher(client));
 
   client.on(Events.Error, (error) => console.error('Error de Discord:', error));
-  const services = { store, fetchPatch, comps, music, cooldown, prefix: config.prefix, checkPatches: () => watcher.check() };
+  const services = { store, fetchPatch, comps, metaComps, music, cooldown, prefix: config.prefix, checkPatches: () => watcher.check() };
   client.on(Events.InteractionCreate, (interaction) => {
     handleCommand(interaction, services).catch((error) => console.error('Error al tratar un comando:', error));
     handleCompButton(interaction, { store, comps }).catch((error) => console.error('Error al tratar un botón:', error));

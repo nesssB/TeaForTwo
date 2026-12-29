@@ -6,7 +6,7 @@ import { COLORS } from './ui.js';
  * Cuántos fallos seguidos hacen falta para avisar: uno suelto suele arreglarse solo.
  * Los parches se miran cada 15 minutos; las composiciones, cada hora si fallan; Lavalink, cada 10 segundos.
  */
-const LIMITS = { youtube: 3, lavalink: 30, comps: 2, patches: 4 };
+const LIMITS = { youtube: 3, lavalink: 30, comps: 2, metaComps: 2, patches: 4 };
 /** Lo que se espera para volver a avisar de lo mismo, por si va y viene. */
 const QUIET_MS = 12 * 60 * 60_000;
 
@@ -17,6 +17,7 @@ const TEXTS: Record<AlertSource, { name: MessageKey; fix: MessageKey }> = {
   youtube: { name: 'alert.youtube', fix: 'alert.youtubeFix' },
   lavalink: { name: 'alert.lavalink', fix: 'alert.lavalinkFix' },
   comps: { name: 'alert.comps', fix: 'alert.compsFix' },
+  metaComps: { name: 'alert.metaComps', fix: 'alert.metaCompsFix' },
   patches: { name: 'alert.patches', fix: 'alert.patchesFix' },
 };
 

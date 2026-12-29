@@ -22,6 +22,7 @@ let store: Store;
 const fetchPatch = vi.fn();
 const checkPatches = vi.fn();
 const fetchComps = vi.fn();
+const fetchMeta = vi.fn();
 const enqueue = vi.fn();
 const skip = vi.fn();
 const destroy = vi.fn();
@@ -104,7 +105,7 @@ async function run(
     followUp: vi.fn(async (_content: unknown) => {}),
   };
   await handleCommand(interaction as unknown as Interaction, {
-    store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), music, cooldown, prefix,
+    store, fetchPatch, checkPatches, comps: new CompSource(store, fetchComps), metaComps: new CompSource(store, fetchMeta, Date.now, 'metatft'), music, cooldown, prefix,
   });
   const answers = [interaction.reply, interaction.editReply, interaction.followUp].flatMap((call) => call.mock.calls.map(([content]) => content));
   const [answer] = answers.filter((content) => !(content as { files?: unknown })?.files) as { flags?: number; embeds?: { data: { fields: { value: string }[] } }[] }[];
@@ -213,6 +214,24 @@ describe('comandos', () => {
     const comps = ['Annie', 'Ashe'].map((name) => ({ name, tier: 'A', style: 'Fast 8', champions: [name], traits: [] }));
     fetchComps.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie', 'Ashe'] });
     expect((await run('/compo-double', { buscar: 'annie' })).text).toContain('ninguna tiene pareja: hace falta una Slow Roll');
+  });
+
+  it('/top-compo da las tres de mejor puesto medio, citando MetaTFT', async () => {
+    const comps = [4.3, 4.091, 4.5, 4.2].map((average) => ({ name: `La de ${average}`, tier: 'S', style: 'Fast 8', champions: ['Annie'], traits: [], average }));
+    fetchMeta.mockResolvedValue({ patch: '19.2b', comps, names: ['Annie'] });
+    const { answer, text } = await run('/top-compo');
+    const embeds = answer!.embeds!.map(({ data }) => data as { title?: string; description?: string; author?: { name: string } });
+    expect(embeds.map(({ title }) => title)).toEqual(['La de 4.091 (tier S)', 'La de 4.2 (tier S)', 'La de 4.3 (tier S)']);
+    expect(embeds[0]).toMatchObject({ author: { name: 'N.º 1' }, description: expect.stringMatching(/Puesto medio: 4,09\nParche 19\.2b, según \[MetaTFT\]/) });
+    expect(text).toContain('Las 3 composiciones');
+    expect(text).toContain('023f0000000000000000000000000000TFTSet19');
+  });
+
+  it('/top-compo avisa si no puede leer MetaTFT', async () => {
+    fetchMeta.mockRejectedValue(new Error('caída'));
+    const { text, hidden } = await run('/top-compo');
+    expect(text).toContain('No he podido leer las composiciones');
+    expect(hidden).toBe(true);
   });
 
   it('/compo avisa si no hay ninguna lista', async () => {

@@ -59,6 +59,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/ayuda` | Muestra la lista de comandos |
 | `/compo` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
+| `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
 | `/play <cancion>` | Pone una canción o una lista en tu canal de voz. Vale el nombre o el enlace |
 | `/radio <cancion>` | Pone la canción y, al acabarse la cola, sigue con parecidas hasta que alguien use `/stop` o se vacíe el canal de voz |
 | `/radio-artista <artista>` | Como `/radio`, pero solo con canciones de ese artista o en las que participa. Cuando han sonado todas las que encuentra, vuelve a empezar |
@@ -93,7 +94,9 @@ En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes,
 
 Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps). El bot la lee como mucho una vez al día, cuando alguien usa `/compo`, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que TFTactics recomienda para los carries y el tanque principal, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, las que se lo recomiendan a alguien. `evitar` quita las que llevan ese campeón o tienen activo ese rasgo, pero no sabe qué composición gana a cuál. Es para elegir antes de jugar: Riot no permite herramientas que aconsejen según lo que pasa en la partida. De los dos vale el nombre en español o en inglés, o una parte.
 
-TFTactics está en inglés. Los nombres de objetos y rasgos en español son los oficiales de Riot, leídos de [Data Dragon](https://developer.riotgames.com/docs/tft) a la vez que la lista; si falta alguno, sale en inglés.
+`/top-compo` sale de [MetaTFT](https://www.metatft.com/comps), que cuenta en qué puesto acaba cada composición en las partidas clasificatorias del parche, de todos los rangos. También se lee como mucho una vez al día y se guarda. MetaTFT no da tiers: el bot pone S hasta un puesto medio de 4,25 y A hasta 4,5, que es la media de una partida. Los datos son de MetaTFT, que no ofrece una forma oficial de leerlos, así que puede cambiar sin avisar.
+
+Las dos webs están en inglés. Los nombres de objetos y rasgos en español son los oficiales de Riot, leídos de [Data Dragon](https://developer.riotgames.com/docs/tft) a la vez que la lista; si falta alguno, sale en inglés.
 
 Los estilos son los de TFTactics. `reroll6` es su "Slow Roll (6)", y `reroll` sin número vale para cualquier nivel.
 
@@ -124,7 +127,7 @@ Si algo deja de funcionar, el bot escribe por privado a quien creó la aplicaci�
 
 - fallan tres canciones de YouTube seguidas,
 - Lavalink lleva unos cinco minutos sin responder,
-- falla cuatro veces seguidas la lectura de los parches, o dos la de TFTactics, que solo se lee cuando alguien usa `/compo`.
+- falla cuatro veces seguidas la lectura de los parches, o dos la de TFTactics o la de MetaTFT, que solo se leen cuando alguien usa sus comandos.
 
 De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un servidor con el bot y permitir los mensajes privados de sus miembros.
 

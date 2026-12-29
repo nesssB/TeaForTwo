@@ -10,6 +10,8 @@ export interface Services {
   store: Store;
   fetchPatch: FetchPatch;
   comps: CompSource;
+  /** Las de MetaTFT, que dan el puesto medio. */
+  metaComps: CompSource;
   music: Music;
   cooldown: Cooldown;
   /** Lo que va delante del nombre de cada comando: "" en el bot estable, "dev-" en el de pruebas. */

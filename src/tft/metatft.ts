@@ -2,6 +2,7 @@ import type { Build, Comp, CompList, Tier } from './comps.js';
 import { getPage } from './patch.js';
 import { type EnglishNames, fetchEnglishNames, fetchTranslations } from './riotNames.js';
 
+export const META_URL = 'https://www.metatft.com/comps';
 const API = 'https://api-hc.metatft.com/tft-comps-api';
 /** Partidas clasificatorias del parche actual, de todos los rangos. */
 const STATS_URL = `${API}/comps_stats?queue=1100&patch=current`;

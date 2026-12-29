@@ -66,7 +66,7 @@ function hasStyle(comp: Comp, style: string): boolean {
   return Boolean(key && wanted) && (key === wanted || (!/\d/.test(wanted) && key!.startsWith(wanted)));
 }
 
-export type PickedComp = Comp & Pick<CompList, 'patch' | 'translations'> & { code: string | null };
+export type PickedComp = Comp & Pick<CompList, 'patch' | 'translations'> & { code: string | null; source: SourceName };
 
 export interface CompPair {
   first: PickedComp;
@@ -130,6 +130,13 @@ export class CompSource {
     const picked: PickedComp[] = [];
     while (picked.length < count && left.length > 0) picked.push(...left.splice(Math.floor(random() * left.length), 1));
     return { picked, total: matching.length };
+  }
+
+  /** Las que acaban en mejor puesto medio, de mejor a peor. Solo con una fuente que lo dé. */
+  async best(count: number): Promise<PickedComp[]> {
+    const list = await this.list();
+    const ranked = list.comps.filter(({ average }) => average !== undefined).sort((a, b) => a.average! - b.average!);
+    return ranked.slice(0, count).map((comp) => this.complete(comp, list));
   }
 
   /**
@@ -213,10 +220,11 @@ export class CompSource {
 
   /** Las composiciones del tier y estilo pedidos, sin lo que se evita, y, de ellas, las que cumplen también lo demás. */
   private async candidates({ tier, style, search, item, avoid = [] }: CompFilter): Promise<{ all: PickedComp[]; matching: PickedComp[] }> {
-    const { patch, comps, names, translations } = await this.list();
+    const list = await this.list();
+    const { comps, names, translations } = list;
     const every = comps
       .filter((comp) => (!tier || comp.tier === tier) && (!style || hasStyle(comp, style)) && !namesOf(comp).some((name) => avoid.includes(name)))
-      .map((comp) => ({ ...comp, patch, translations, code: teamCode(comp.champions, Number.parseInt(patch, 10)) }));
+      .map((comp) => this.complete(comp, list));
     const wanted = search && findNames(search, 'traits', names, translations);
     const items = item && findNames(item, 'items', comps.flatMap(itemsOf), translations);
     const matches = (comp: Comp) =>
@@ -226,6 +234,11 @@ export class CompSource {
     const ready = every.filter((comp) => comp.code);
     const all = ready.some(matches) ? ready : every;
     return { all, matching: all.filter(matches) };
+  }
+
+  /** La composición con lo que hace falta para enseñarla. */
+  private complete(comp: Comp, { patch, translations }: CompList): PickedComp {
+    return { ...comp, patch, translations, source: this.source, code: teamCode(comp.champions, Number.parseInt(patch, 10)) };
   }
 
   private async list(): Promise<CompList> {
