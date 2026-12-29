@@ -19,6 +19,20 @@ export interface GuildSettings {
   volume: number;
 }
 
+/** Una cola guardada con un nombre, que puede poner cualquiera del servidor. */
+export interface SongList {
+  name: string;
+  /** Quien la guardó. */
+  userId: string;
+  /** Las canciones, como las codifica Lavalink. */
+  songs: string[];
+}
+
+/** "Fiesta" y "fiésta" son la misma lista. No vale nameKey, que deja vacíos los nombres sin letras, como "🎉". */
+function listKey(name: string): string {
+  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 /** Configuración de cada servidor. Está en base de datos para que la futura web pueda cambiarla. */
 export class Store {
   private readonly db: DatabaseSync;
@@ -57,6 +71,14 @@ export class Store {
         user_id TEXT NOT NULL,
         challenge TEXT NOT NULL,
         done_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS song_lists (
+        guild_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        songs TEXT NOT NULL,
+        PRIMARY KEY (guild_id, key)
       )
     `);
     // Columnas que les faltan a las bases de datos de versiones anteriores.
@@ -142,6 +164,27 @@ export class Store {
       .run(messageId, guildId, userId, challenge, Date.now());
     const row = this.db.prepare('SELECT COUNT(*) AS count FROM challenges_done WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
     return Number(row!.count);
+  }
+
+  /** Las listas de canciones del servidor, por orden alfabético. */
+  songLists(guildId: string): SongList[] {
+    const rows = this.db.prepare('SELECT name, user_id, songs FROM song_lists WHERE guild_id = ? ORDER BY key').all(guildId);
+    return rows.map((row) => ({ name: String(row.name), userId: String(row.user_id), songs: JSON.parse(String(row.songs)) as string[] }));
+  }
+
+  songList(guildId: string, name: string): SongList | undefined {
+    return this.songLists(guildId).find((list) => listKey(list.name) === listKey(name));
+  }
+
+  /** Si ya hay una con ese nombre, la sustituye. */
+  saveSongList(guildId: string, { name, userId, songs }: SongList): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO song_lists (guild_id, key, name, user_id, songs) VALUES (?, ?, ?, ?, ?)')
+      .run(guildId, listKey(name), name, userId, JSON.stringify(songs));
+  }
+
+  deleteSongList(guildId: string, name: string): void {
+    this.db.prepare('DELETE FROM song_lists WHERE guild_id = ? AND key = ?').run(guildId, listKey(name));
   }
 
   wasUpdateAnnounced(guildId: string, key: string): boolean {

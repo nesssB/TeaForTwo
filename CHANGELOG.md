@@ -4,10 +4,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ## TO-DO
 
-### Para la 0.3.0
-
-- [ ] Listas del servidor: guardar la cola con un nombre y ponerla otro día.
-
 ### Para la 0.4.0
 
 - [ ] Avisar, en el hilo del parche, de las composiciones que entran o salen de S y A.
@@ -42,6 +38,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### ⬡ Música
 
 - `/siguiente` cuela una canción para que suene justo después de la que está puesta.
+- `/lista` guarda la cola con un nombre para ponerla otro día. Las listas son del servidor: cualquiera puede ponerlas.
 
 ### ⬡ Mantenimiento
 

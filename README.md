@@ -77,6 +77,10 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/quita <numero>` | Quita de la cola la canción que tiene ese número en `/cola` |
 | `/mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual |
 | `/repite <modo>` | Repite la canción que suena o toda la cola, o deja de repetir. Al repetir la cola, cada canción que acaba vuelve al final |
+| `/lista guardar <nombre>` | Guarda con ese nombre la canción que suena y las que esperan. Si la lista ya es tuya, la actualiza |
+| `/lista poner <nombre>` | Añade a la cola las canciones de esa lista. Puede ponerla cualquiera |
+| `/lista ver` | Muestra las listas del servidor, cuántas canciones tienen y de quién son |
+| `/lista borrar <nombre>` | Borra una lista. Solo quien la guardó o quien tenga Gestionar servidor |
 | `/stop` | Quita la música y sale del canal de voz |
 | `/parche` | Muestra el último parche de TFT |
 | `/canalparches elegir` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
@@ -122,6 +126,8 @@ La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, 
 
 La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar, repetir y parar, que hace lo mismo que `/stop`. Cada pulsación en Repetir cambia entre la canción, la cola y nada. Solo puede usarlos quien esté en el mismo canal de voz.
 
+Las listas de `/lista` son del servidor, hasta 25, con 500 canciones como mucho cada una. Al guardar no entran las que ya han sonado. Al escribir el nombre salen las que hay para elegir.
+
 La radio usa los mixes de YouTube, no repite las últimas 200 canciones y separa las del mismo artista. Lo que se pide con `/play` suena antes que sus recomendaciones. Mientras se repite la cola, la radio no busca canciones nuevas, y poner una radio quita la repetición.
 
 Con `/canalcomandos` eliges el único canal donde valen los comandos. Los que configuran canales funcionan en cualquiera, para que no te quedes sin poder cambiarlo.
@@ -159,7 +165,7 @@ De lo mismo avisa como mucho cada 12 horas. Para recibirlo hay que compartir un 
 
 La configuración de cada servidor se guarda en una base de datos SQLite: en `data/teafortwo.db` en local y en el volumen `data` con Docker. Son independientes, así que hay que configurar los canales en cada una.
 
-Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido, y los retos que ha cumplido cada una; no guarda lo que escriben.
+Guarda ids de servidores, canales y mensajes de parches, el volumen y la última lista de composiciones de cada web. De las personas solo guarda el id de quien usa `/fuente` y la web que ha elegido, los retos que ha cumplido cada una y las listas de canciones que ha guardado, con su nombre; no guarda nada más de lo que escriben.
 
 ## Desarrollo
 

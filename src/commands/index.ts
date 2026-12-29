@@ -15,11 +15,12 @@ import { commandChannelCommand } from './commandChannel.js';
 import { compCommands } from './comp.js';
 import { guideCommands } from './guide.js';
 import { helpCommand } from './help.js';
+import { listCommand } from './lists.js';
 import { musicCommands } from './music.js';
 import { patchCommands } from './patch.js';
 import { type Command, type Services, UserError } from './types.js';
 
-export const commands: Command[] = [helpCommand, ...compCommands, challengeCommand, ...guideCommands, ...patchCommands, ...musicCommands, commandChannelCommand];
+export const commands: Command[] = [helpCommand, ...compCommands, challengeCommand, ...guideCommands, ...patchCommands, ...musicCommands, listCommand, commandChannelCommand];
 
 /** Lo que hay que registrar en Discord para que un comando salga al escribir "/". */
 export function commandData(command: Command, prefix: string, t: Translate): RESTPostAPIChatInputApplicationCommandsJSONBody {

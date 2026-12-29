@@ -129,23 +129,14 @@ export class Music {
    * Al acabarse la cola, 'similar' sigue con canciones parecidas y 'artist', solo con las del artista que se busca.
    */
   async enqueue(voice: VoiceBasedChannel, textChannelId: string, query: string, userId: string, mode?: EnqueueMode): Promise<(SearchResult & { artist?: string }) | null> {
-    const player =
-      this.player(voice.guild.id) ??
-      this.manager.createPlayer({
-        guildId: voice.guild.id,
-        voiceChannelId: voice.id,
-        textChannelId,
-        selfDeaf: true,
-        volume: this.store.guild(voice.guild.id).volume,
-      });
-    const idle = () => !player.queue.current && player.queue.tracks.length === 0;
+    const player = this.playerFor(voice, textChannelId);
     try {
       const result = (await player.search({ query }, { id: userId })) as SearchResult;
       if (result.loadType === 'error') throw new Error(result.exception?.message ?? 'Lavalink no pudo cargar la canción');
       const artist = mode === 'artist' ? findArtist(query, result.tracks) : undefined;
       const found = artist ? result.tracks.filter((track) => isSongBy(artist, track)) : result.tracks;
       if (found.length === 0 || artist === null) {
-        if (idle()) await player.destroy();
+        await this.destroyIfIdle(player);
         return null;
       }
       if (!player.connected) await player.connect();
@@ -164,21 +155,34 @@ export class Music {
         this.failing.delete(player);
         player.repeatMode = 'off';
       }
-      // Lo que pide la gente va antes que lo que recomienda la radio.
-      const firstFromRadio = tracks.findIndex(isFromRadio);
       const added = found.slice(0, result.loadType === 'playlist' && !artist ? this.room(player.guildId) : 1);
       if (mode === 'next') added.splice(0, added.length, result.playlist?.selectedTrack ?? found[0]!);
-      const position = firstFromRadio < 0 ? undefined : firstFromRadio;
-      await player.queue.add(added, mode === 'next' ? 0 : position);
-      // paused: false, porque la pausa sobrevive a una canción que falla.
-      if (!player.queue.current) await player.play({ paused: false });
-      // La canción que viene después puede ser nueva.
-      else this.refreshCard(player);
+      await this.add(player, added, mode === 'next');
       return { ...result, tracks: added, artist: artist?.name };
     } catch (error) {
-      if (idle()) await player.destroy().catch(console.error);
+      await this.destroyIfIdle(player).catch(console.error);
       // Un enlace puede fallar por sí mismo; una búsqueda, no.
       if (this.ready && !/^https?:/i.test(query)) void this.alerts.fail('youtube', error);
+      throw error;
+    }
+  }
+
+  /** Lo que suena y lo que espera, también lo de la radio, para guardarlo en una lista. */
+  songs(player: Player): string[] {
+    const { current, tracks } = player.queue;
+    return [current, ...tracks].flatMap((track) => track?.encoded ?? []).slice(0, MAX_QUEUE);
+  }
+
+  /** Encola las canciones de una lista guardada que quepan. Devuelve cuántas. */
+  async enqueueSongs(voice: VoiceBasedChannel, textChannelId: string, songs: string[], userId: string): Promise<number> {
+    const player = this.playerFor(voice, textChannelId);
+    try {
+      const tracks = await player.node.decode.multipleTracks(songs.slice(0, this.room(player.guildId)), { id: userId });
+      if (!player.connected) await player.connect();
+      await this.add(player, tracks);
+      return tracks.length;
+    } catch (error) {
+      await this.destroyIfIdle(player).catch(console.error);
       throw error;
     }
   }
@@ -249,6 +253,34 @@ export class Music {
   async shutdown(): Promise<void> {
     await Promise.allSettled([...this.manager.players.values()].map((player) => player.destroy()));
     await this.cards.flush();
+  }
+
+  private playerFor(voice: VoiceBasedChannel, textChannelId: string): Player {
+    return (
+      this.player(voice.guild.id) ??
+      this.manager.createPlayer({
+        guildId: voice.guild.id,
+        voiceChannelId: voice.id,
+        textChannelId,
+        selfDeaf: true,
+        volume: this.store.guild(voice.guild.id).volume,
+      })
+    );
+  }
+
+  private async destroyIfIdle(player: Player): Promise<void> {
+    if (!player.queue.current && player.queue.tracks.length === 0) await player.destroy();
+  }
+
+  /** Añade canciones detrás de lo que ha pedido la gente, o `first`, y empieza si no sonaba nada. */
+  private async add(player: Player, added: (Track | UnresolvedTrack)[], first = false): Promise<void> {
+    // Lo que pide la gente va antes que lo que recomienda la radio.
+    const firstFromRadio = player.queue.tracks.findIndex(isFromRadio);
+    await player.queue.add(added, first ? 0 : firstFromRadio < 0 ? undefined : firstFromRadio);
+    // paused: false, porque la pausa sobrevive a una canción que falla.
+    if (!player.queue.current) await player.play({ paused: false });
+    // La canción que viene después puede ser nueva.
+    else this.refreshCard(player);
   }
 
   /** Mientras se repite la cola, una canción que falla no vuelve a entrar en ella: fallaría sin parar. */

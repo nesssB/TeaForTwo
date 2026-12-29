@@ -27,13 +27,19 @@ export function activePlayer(music: Music, guildId: string, member: GuildMember 
   return player;
 }
 
-/** Busca lo escrito y lo añade a la cola, comprobando antes que se pueda. */
-async function enqueue({ interaction, music }: Context, option: 'cancion' | 'artista' = 'cancion', mode?: EnqueueMode) {
-  const { channelId, guildId, member, options, user } = interaction;
+/** El canal de voz donde añadir canciones, comprobando antes que se pueda. */
+export function readyChannel({ interaction: { guildId, member }, music }: Context): VoiceBasedChannel {
   const channel = voiceChannel(music, guildId, member);
   if (!music.ready) throw new UserError('music.offline');
   if (!Music.canJoin(channel)) throw new UserError('music.noPermission');
   if (music.room(guildId) === 0) throw new UserError('music.queueFull', { max: String(MAX_QUEUE) });
+  return channel;
+}
+
+/** Busca lo escrito y lo añade a la cola. */
+async function enqueue(context: Context, option: 'cancion' | 'artista' = 'cancion', mode?: EnqueueMode) {
+  const { interaction: { channelId, options, user }, music } = context;
+  const channel = readyChannel(context);
   // Discord deja poner <enlace> para que no salga la vista previa.
   const query = options.getString(option, true).trim().replace(/^<(https?:\/\/\S+)>$/, '$1');
   const result = await music.enqueue(channel, channelId, query, user.id, mode).catch((error) => {

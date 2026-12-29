@@ -4,6 +4,7 @@ import { Alerts, sendToOwner } from './alerts.js';
 import { handleChallengeButton } from './commands/challenge.js';
 import { handleCompButton } from './commands/compButton.js';
 import { commandData, commands, handleCommand } from './commands/index.js';
+import { completeListName } from './commands/lists.js';
 import { handleMusicButton } from './commands/musicButtons.js';
 import { loadConfig } from './config.js';
 import { Store } from './db/store.js';
@@ -43,6 +44,7 @@ async function main(): Promise<void> {
   const services = { store, fetchPatch, comps, guide: keepForADay(fetchGuide), music, cooldown, prefix: config.prefix, checkPatches: () => watcher.check() };
   client.on(Events.InteractionCreate, (interaction) => {
     handleCommand(interaction, services).catch((error) => console.error('Error al tratar un comando:', error));
+    completeListName(interaction, { store, prefix: config.prefix }).catch((error) => console.error('Error al proponer listas:', error));
     handleCompButton(interaction, { store }).catch((error) => console.error('Error al tratar un botón:', error));
     handleChallengeButton(interaction, { store }).catch((error) => console.error('Error al tratar un botón:', error));
     handleMusicButton(interaction, { store, music }).catch((error) => console.error('Error al tratar un botón:', error));
