@@ -23,9 +23,9 @@ describe('condiciones', () => {
   it('solo tocan las que pegan con la composición', () => {
     const slow = possible(comp('Slow Roll (6)', items));
     expect(slow).toContain('threeStars');
-    expect(slow).not.toContain('noRerolls');
+    expect(slow).not.toContain('highLevel');
     const fast = possible(comp('Fast 8', items));
-    expect(fast).toContain('noRerolls');
+    expect(fast).toContain('highLevel');
     expect(fast).not.toContain('lowLevel');
     expect(possible(comp(null))).not.toContain('naked');
   });

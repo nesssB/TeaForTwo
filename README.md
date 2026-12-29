@@ -109,7 +109,7 @@ El código lo genera el bot en `src/tft/planner.ts` con el número de cada campe
 
 `/reparto` prueba 300 repartos al azar y se queda con el que menos campeones repite. Usa la web de quien pone el comando, y el botón "Otro reparto" reparte otra vez entre las mismas personas. Si las tarjetas no cupieran en un mensaje, saldrían sin objetos ni rasgos.
 
-`/reto` elige una condición que pegue con la composición. Se fía de lo que marca cada persona y lleva la cuenta de cuántos ha cumplido; solo puede marcarlo quien lo pidió. Para añadir una condición, pon una línea en `src/tft/challenges.ts` y su texto en `src/i18n/es.json`.
+`/reto` elige una condición que pegue con la composición. Se fía de lo que marca cada persona y lleva la cuenta de cuántos ha cumplido; solo puede marcarlo quien lo pidió. Todas se ven en cómo acaba la partida. Para añadir una condición, pon una línea en `src/tft/challenges.ts` y su texto en `src/i18n/es.json`.
 
 ## Fichas
 
