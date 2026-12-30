@@ -7,7 +7,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### Para la 0.4.0
 
 - [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
-- [ ] Sprites nuevos para la animación de los dados.
 - [ ] `/letra`: la letra de la canción que suena.
 - [ ] `/anterior`: volver a la canción que acaba de sonar.
 - [ ] `/efecto`: nightcore, más graves o cámara lenta.
@@ -28,6 +27,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - `/reto` tiene un botón para quedarse con el reto de otra persona, y el de cumplirlo dice de quién es.
 - `/reto-top` muestra quién ha cumplido más retos en el servidor.
 - El hilo del parche avisa cuando una composición entra o sale de S o A en TFTactics, o cambia entre las dos.
+- Los dados ya no sacan siempre doble seis: cada tirada da un resultado al azar. 🎲
 
 ## [0.3.0] - 2026-12-29
 
