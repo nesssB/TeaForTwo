@@ -8,7 +8,8 @@ import { comparePatches, findLatestPatch, type Patch, readMeta, reuseForAMinute 
 import { htmlToMarkdown, parseDate, parseUpdates, type PatchUpdate } from '../src/tft/patchUpdates.js';
 import { PatchWatcher } from '../src/tft/patchWatcher.js';
 import { translator } from '../src/i18n/index.js';
-import { updateEmbed } from '../src/ui.js';
+import type { Tiers } from '../src/tft/tiers.js';
+import { tiersEmbed, updateEmbed } from '../src/ui.js';
 
 const update = (id: string): PatchUpdate => ({ id, date: null, order: 0, text: id, translated: true });
 const patch = (version: string, ...updates: string[]): Patch => ({
@@ -89,8 +90,11 @@ describe('PatchWatcher', () => {
   let store: Store;
   const announce = vi.fn();
   const announceUpdate = vi.fn();
+  const announceTiers = vi.fn();
+  const list = vi.fn();
   const watcher = (version: string, ...updates: string[]) =>
-    new PatchWatcher(store, async () => patch(version, ...updates), { patch: announce, update: announceUpdate });
+    new PatchWatcher(store, async () => patch(version, ...updates), { patch: announce, update: announceUpdate, tiers: announceTiers }, { list });
+  const listWith = (tiers: Tiers) => ({ patch: '19.2b', names: [], comps: Object.entries(tiers).map(([name, tier]) => ({ name, tier })) });
   const configure = (lastPatch: string | null) => {
     store.setPatchChannel('g', 'c');
     if (lastPatch) store.setLastPatch('g', lastPatch, 'm1');
@@ -100,6 +104,8 @@ describe('PatchWatcher', () => {
     store = new Store(':memory:');
     announce.mockReset().mockResolvedValue('m2');
     announceUpdate.mockReset().mockResolvedValue(true);
+    announceTiers.mockReset().mockResolvedValue(true);
+    list.mockReset().mockResolvedValue(listWith({ Una: 'S' }));
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -175,6 +181,45 @@ describe('PatchWatcher', () => {
     await Promise.all([same.check(), same.check()]);
     expect(announceUpdate).toHaveBeenCalledOnce();
   });
+
+  it('avisa una vez de los cambios de S y A, tomando la primera lista como punto de partida', async () => {
+    configure('19.2');
+    list.mockResolvedValue(listWith({ Sube: 'A', Baja: 'S', Sale: 'A', Igual: 'S' }));
+    await watcher('19.2').check();
+    expect(announceTiers).not.toHaveBeenCalled();
+    list.mockResolvedValue(listWith({ Sube: 'S', Baja: 'A', Igual: 'S', Nueva: 'S', Otra: 'A' }));
+    await watcher('19.2').check();
+    await watcher('19.2').check();
+    const changes = { upToS: ['Sube'], downToA: ['Baja'], newInS: ['Nueva'], newInA: ['Otra'], out: ['Sale'] };
+    expect(announceTiers).toHaveBeenCalledExactlyOnceWith('c', 'm1', 'es', patch('19.2'), changes, '19.2b');
+  });
+
+  it('si no puede avisar de los cambios de tier, lo reintenta; si falla la lista, los parches siguen', async () => {
+    configure('19.2');
+    await watcher('19.2').check();
+    list.mockResolvedValue(listWith({ Una: 'A' }));
+    announceTiers.mockRejectedValueOnce(new Error('sin permiso')).mockResolvedValueOnce(false);
+    await watcher('19.2').check();
+    await watcher('19.2').check();
+    // La segunda vez habían borrado el mensaje del parche.
+    expect(announceTiers.mock.calls.map((call) => call[1])).toEqual(['m1', 'm1', 'm2']);
+    expect(store.announcedTiers('g')).toEqual({ Una: 'A' });
+    list.mockRejectedValue(new Error('caída'));
+    await watcher('19.3').check();
+    expect(store.guild('g').lastPatch).toBe('19.3');
+    // Otro canal empieza de cero.
+    store.setPatchChannel('g', 'otro');
+    expect(store.announcedTiers('g')).toBeNull();
+  });
+});
+
+it('la tarjeta de los cambios de tier cabe aunque cambie la lista entera', () => {
+  const names = (prefix: string) => Array.from({ length: 60 }, (_, i) => `${prefix} Swiftstrikers Choreographers ${i}`);
+  const { description, title } = tiersEmbed(translator('es'), { newInS: ['K/DA'], newInA: names('A'), out: names('B') }, '19.3').data;
+  expect(title).toBe('Cambios en las composiciones S y A');
+  expect(description).toMatch(/^\*\*Entran en S\*\*\n- K\/DA\n\n\*\*Entran en A\*\*/);
+  expect(description).toContain('Parche 19.3, según [TFTactics]');
+  expect(description!.length).toBeLessThanOrEqual(4096);
 });
 
 it('actualiza una base de datos creada antes de los hilos', () => {

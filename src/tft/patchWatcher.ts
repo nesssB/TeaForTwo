@@ -1,6 +1,8 @@
 import type { GuildSettings, Store } from '../db/store.js';
+import type { CompList } from './comps.js';
 import { comparePatches, type Patch } from './patch.js';
 import type { PatchUpdate } from './patchUpdates.js';
+import { compareTiers, readTiers, type TierChanges } from './tiers.js';
 
 export type FetchPatch = (locale: string) => Promise<Patch>;
 
@@ -9,9 +11,11 @@ export interface Publisher {
   patch(channelId: string, locale: string, patch: Patch, isNew: boolean): Promise<string>;
   /** Publica una actualización en el hilo de ese mensaje. Devuelve false si el mensaje o el hilo ya no existen. */
   update(channelId: string, messageId: string, locale: string, patch: Patch, update: PatchUpdate): Promise<boolean>;
+  /** Lo mismo con los cambios de tier. `listPatch` es el parche que dice la lista, que puede ir por detrás. */
+  tiers(channelId: string, messageId: string, locale: string, patch: Patch, changes: TierChanges, listPatch: string): Promise<boolean>;
 }
 
-/** Mira cada cierto tiempo si hay parches o actualizaciones intermedias y los anuncia una sola vez en cada servidor. */
+/** Mira cada cierto tiempo si hay parches, actualizaciones intermedias o cambios en las composiciones S y A, y los anuncia una sola vez en cada servidor. */
 export class PatchWatcher {
   private timer: NodeJS.Timeout | undefined;
   private queue: Promise<void> = Promise.resolve();
@@ -20,6 +24,8 @@ export class PatchWatcher {
     private readonly store: Store,
     private readonly fetchPatch: FetchPatch,
     private readonly publisher: Publisher,
+    /** La lista de la que salen los tiers. */
+    private readonly comps: { list(): Promise<CompList> },
   ) {}
 
   start(minutes: number): void {
@@ -46,12 +52,18 @@ export class PatchWatcher {
         console.error('No se pudo consultar el parche de TFT:', error);
       }
     }
+    if (patches.size === 0) return;
+    const list = await this.comps.list().catch((error) => {
+      console.error('No se pudieron mirar los cambios de S y A:', error);
+      return null;
+    });
     for (const guild of this.store.guildsWithPatchChannel()) {
       const patch = patches.get(guild.locale);
       if (!patch || !guild.patchChannelId) continue;
       try {
         await this.announcePatch(guild, guild.patchChannelId, patch);
         await this.announceUpdates(guild, guild.patchChannelId, patch);
+        if (list) await this.announceTiers(guild, guild.patchChannelId, patch, list);
       } catch (error) {
         console.error(`No se pudo anunciar en el servidor ${guild.guildId}; se reintentará:`, error);
       }
@@ -66,21 +78,35 @@ export class PatchWatcher {
   }
 
   private async announceUpdates({ guildId, locale }: GuildSettings, channelId: string, patch: Patch): Promise<void> {
-    let { lastPatch, patchMessageId: messageId } = this.store.guild(guildId);
-    if (lastPatch !== patch.version) return;
+    if (this.store.guild(guildId).lastPatch !== patch.version) return;
     for (const update of patch.updates) {
       const key = `${patch.version}:${update.id}`;
       if (this.store.wasUpdateAnnounced(guildId, key)) continue;
-      const done = messageId && (await this.publisher.update(channelId, messageId, locale, patch, update));
-      if (!done) {
-        // No hay mensaje del que colgar el hilo, o lo han borrado: se publica otra vez.
-        messageId = await this.publisher.patch(channelId, locale, patch, false);
-        this.store.setLastPatch(guildId, patch.version, messageId);
-        if (!(await this.publisher.update(channelId, messageId, locale, patch, update))) {
-          throw new Error('El mensaje del parche ha desaparecido');
-        }
-      }
+      await this.inThread(guildId, locale, channelId, patch, (messageId) => this.publisher.update(channelId, messageId, locale, patch, update));
       this.store.markUpdateAnnounced(guildId, key);
     }
+  }
+
+  private async announceTiers({ guildId, locale }: GuildSettings, channelId: string, patch: Patch, list: CompList): Promise<void> {
+    if (this.store.guild(guildId).lastPatch !== patch.version) return;
+    const tiers = readTiers(list);
+    const before = this.store.announcedTiers(guildId);
+    // La primera vez solo es el punto de partida.
+    const changes = before && compareTiers(before, tiers);
+    if (before && !changes) return;
+    if (changes) {
+      await this.inThread(guildId, locale, channelId, patch, (messageId) => this.publisher.tiers(channelId, messageId, locale, patch, changes, list.patch));
+    }
+    this.store.setAnnouncedTiers(guildId, tiers);
+  }
+
+  /** Publica algo en el hilo del parche. `send` recibe el mensaje del que cuelga y devuelve false si ya no existe. */
+  private async inThread(guildId: string, locale: string, channelId: string, patch: Patch, send: (messageId: string) => Promise<boolean>): Promise<void> {
+    const { patchMessageId } = this.store.guild(guildId);
+    if (patchMessageId && (await send(patchMessageId))) return;
+    // No hay mensaje del que colgar el hilo, o lo han borrado: se publica otra vez.
+    const messageId = await this.publisher.patch(channelId, locale, patch, false);
+    this.store.setLastPatch(guildId, patch.version, messageId);
+    if (!(await send(messageId))) throw new Error('El mensaje del parche ha desaparecido');
   }
 }

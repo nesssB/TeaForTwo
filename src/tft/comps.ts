@@ -281,7 +281,8 @@ export class CompSource {
     return { ...comp, patch, translations, source: this.source, code: teamCode(comp.champions, Number.parseInt(patch, 10)) };
   }
 
-  private async list(): Promise<CompList> {
+  /** La lista entera, con las S y A. */
+  async list(): Promise<CompList> {
     const saved = this.saved();
     if ((!saved || this.now() - saved.savedAt >= DAY) && this.now() >= this.nextTry) {
       this.pending ??= this.refresh().finally(() => (this.pending = undefined));

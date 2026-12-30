@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { type CompList, DEFAULT_SOURCE, type SourceName } from '../tft/comps.js';
+import type { Tiers } from '../tft/tiers.js';
 
 export interface GuildSettings {
   guildId: string;
@@ -55,6 +56,10 @@ export class Store {
         guild_id TEXT NOT NULL,
         update_key TEXT NOT NULL,
         PRIMARY KEY (guild_id, update_key)
+      );
+      CREATE TABLE IF NOT EXISTS announced_tiers (
+        guild_id TEXT PRIMARY KEY,
+        value TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS comp_lists (
         source TEXT PRIMARY KEY,
@@ -117,13 +122,14 @@ export class Store {
     return rows.map((row) => this.guild(String(row.guild_id)));
   }
 
-  /** Cambia el canal y olvida las actualizaciones anunciadas en el anterior. */
+  /** Cambia el canal y olvida lo anunciado en el anterior. */
   setPatchChannel(guildId: string, channelId: string | null): void {
     this.guild(guildId);
     this.db
       .prepare('UPDATE guilds SET patch_channel_id = ?, last_patch = NULL, patch_message_id = NULL WHERE guild_id = ?')
       .run(channelId, guildId);
     this.db.prepare('DELETE FROM announced_updates WHERE guild_id = ?').run(guildId);
+    this.db.prepare('DELETE FROM announced_tiers WHERE guild_id = ?').run(guildId);
   }
 
   setLastPatch(guildId: string, patch: string, messageId: string | null): void {
@@ -207,6 +213,16 @@ export class Store {
 
   markUpdateAnnounced(guildId: string, key: string): void {
     this.db.prepare('INSERT OR IGNORE INTO announced_updates (guild_id, update_key) VALUES (?, ?)').run(guildId, key);
+  }
+
+  /** Los tiers que conoce el canal de parches; null si aún no se han mirado. */
+  announcedTiers(guildId: string): Tiers | null {
+    const row = this.db.prepare('SELECT value FROM announced_tiers WHERE guild_id = ?').get(guildId);
+    return row ? (JSON.parse(String(row.value)) as Tiers) : null;
+  }
+
+  setAnnouncedTiers(guildId: string, tiers: Tiers): void {
+    this.db.prepare('INSERT OR REPLACE INTO announced_tiers (guild_id, value) VALUES (?, ?)').run(guildId, JSON.stringify(tiers));
   }
 
   /** Última lista de composiciones leída de esa web, común a todos los servidores. */

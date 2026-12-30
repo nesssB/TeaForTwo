@@ -86,7 +86,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/lista borrar <nombre>` | Borra una lista. Solo quien la guardó o quien tenga Gestionar servidor |
 | `/stop` | Quita la música y sale del canal de voz |
 | `/parche` | Muestra el último parche de TFT |
-| `/canalparches elegir` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias (requiere Gestionar servidor) |
+| `/canalparches elegir` | Avisa en ese canal cuando salga un parche, y en un hilo de sus actualizaciones intermedias y de los cambios en las composiciones S y A (requiere Gestionar servidor) |
 | `/canalparches quitar` | Deja de avisar |
 | `/canalcomandos elegir` | Los comandos solo funcionan en ese canal de texto; los de música también, si no tienen el suyo (requiere Gestionar servidor) |
 | `/canalcomandos quitar` | Los comandos funcionan en todos los canales, como al principio |
@@ -101,11 +101,13 @@ El bot mira la web de Riot cada 15 minutos; se cambia con `PATCH_CHECK_MINUTES` 
 
 Las actualizaciones intermedias, como la 19.2b, salen de la sección "Mid-Patch Updates" que Riot añade a la página del parche. Riot suele publicarlas antes en inglés: si aún no están en español, se anuncian en inglés.
 
+En ese mismo hilo avisa cuando una composición entra o sale de S o A en TFTactics, o cambia entre las dos. Compara la lista una vez al día como mucho, así que puede tardar un día. La primera vez no avisa: solo guarda la lista para comparar con ella.
+
 En el canal elegido, el bot necesita estos permisos: Ver canal, Enviar mensajes, Insertar enlaces, Leer el historial de mensajes, Crear hilos públicos y Enviar mensajes en hilos.
 
 ## Composiciones
 
-Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps) o, para quien la elija con `/fuente`, de [MetaTFT](https://www.metatft.com/comps). El botón "Otra" sigue con la web de quien usó el comando. El bot lee cada una como mucho una vez al día, cuando alguien la usa, y la guarda. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que la web recomienda para los campeones principales, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, las que se lo recomiendan a alguien. `evitar` quita las que llevan ese campeón o tienen activo ese rasgo, pero no sabe qué composición gana a cuál. Es para elegir antes de jugar: Riot no permite herramientas que aconsejen según lo que pasa en la partida. De los dos vale el nombre en español o en inglés, o una parte.
+Salen de la [lista de TFTactics](https://tftactics.gg/tierlist/team-comps) o, para quien la elija con `/fuente`, de [MetaTFT](https://www.metatft.com/comps). El botón "Otra" sigue con la web de quien usó el comando. El bot lee cada una como mucho una vez al día, cuando alguien la usa, y la guarda; con canal de parches, la de TFTactics la lee todos los días. Si la lectura falla, usa la última guardada y reintenta pasada una hora. Muestra los objetos que la web recomienda para los campeones principales, con sus nombres oficiales en español. No incluye las composiciones que dependen de un aumento concreto. Al filtrar por rasgo solo salen las que lo tienen activo; al filtrar por objeto, las que se lo recomiendan a alguien. `evitar` quita las que llevan ese campeón o tienen activo ese rasgo, pero no sabe qué composición gana a cuál. Es para elegir antes de jugar: Riot no permite herramientas que aconsejen según lo que pasa en la partida. De los dos vale el nombre en español o en inglés, o una parte.
 
 `/top-compo` sale siempre de MetaTFT, que cuenta en qué puesto acaba cada composición en las partidas clasificatorias del parche, de todos los rangos. MetaTFT no da tiers: el bot pone S hasta un puesto medio de 4,25 y A hasta 4,5, que es la media de una partida. Si con una composición hay pocas partidas para fiarse de los objetos de un campeón, enseña los que más se usan con él en otras. Los datos son de MetaTFT, que no ofrece una forma oficial de leerlos, así que puede cambiar sin avisar.
 

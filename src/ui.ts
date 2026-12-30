@@ -8,6 +8,7 @@ import type { Patch } from './tft/patch.js';
 import type { PatchUpdate } from './tft/patchUpdates.js';
 import { type NameKind, translateName } from './tft/riotNames.js';
 import { COMPS_URL } from './tft/tftactics.js';
+import type { TierChanges, TierMove } from './tft/tiers.js';
 
 /** Colores de la estética Arcano. */
 export const COLORS = { primary: 0x8e5be8, accent: 0xe3b94f };
@@ -38,6 +39,20 @@ export function updateEmbed(t: Translate, locale: string, patch: Patch, update: 
     .setTitle(date ? t('update.title', { date }) : t('update.titleUndated'))
     .setURL(url)
     .setDescription(parts.filter(Boolean).join('\n\n'));
+}
+
+/** En el orden en que salen. */
+const TIER_MOVES: TierMove[] = ['newInS', 'upToS', 'newInA', 'downToA', 'out'];
+
+export function tiersEmbed(t: Translate, changes: TierChanges, patch: string): EmbedBuilder {
+  const groups = TIER_MOVES.filter((move) => changes[move]).map(
+    (move) => `**${t(`tiers.${move}`)}**\n${changes[move]!.map((name) => `- ${escapeMarkdown(name)}`).join('\n')}`,
+  );
+  return new EmbedBuilder()
+    .setColor(COLORS.accent)
+    .setTitle(t('tiers.title'))
+    .setURL(COMPS_URL)
+    .setDescription(`${shorten(groups.join('\n\n'), 3500)}\n\n${t('comp.source', { patch })} [${SOURCES.tftactics.name}](${COMPS_URL})`);
 }
 
 /** Corta por el final de una línea para no dejar un cambio a medias. */

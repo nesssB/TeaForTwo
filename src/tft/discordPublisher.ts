@@ -1,9 +1,10 @@
-import { type Client, DiscordAPIError, RESTJSONErrorCodes, type SendableChannels, ThreadAutoArchiveDuration } from 'discord.js';
+import { type Client, DiscordAPIError, type EmbedBuilder, RESTJSONErrorCodes, type SendableChannels, ThreadAutoArchiveDuration } from 'discord.js';
 import { translator } from '../i18n/index.js';
-import { patchEmbed, updateEmbed } from '../ui.js';
+import { patchEmbed, tiersEmbed, updateEmbed } from '../ui.js';
 import type { Patch } from './patch.js';
 import type { PatchUpdate } from './patchUpdates.js';
 import type { Publisher } from './patchWatcher.js';
+import type { TierChanges } from './tiers.js';
 
 /** Publica en Discord lo que encuentra el PatchWatcher. */
 export class DiscordPublisher implements Publisher {
@@ -16,7 +17,15 @@ export class DiscordPublisher implements Publisher {
     return message.id;
   }
 
-  async update(channelId: string, messageId: string, locale: string, patch: Patch, update: PatchUpdate): Promise<boolean> {
+  update(channelId: string, messageId: string, locale: string, patch: Patch, update: PatchUpdate): Promise<boolean> {
+    return this.inThread(channelId, messageId, locale, patch, updateEmbed(translator(locale), locale, patch, update));
+  }
+
+  tiers(channelId: string, messageId: string, locale: string, patch: Patch, changes: TierChanges, listPatch: string): Promise<boolean> {
+    return this.inThread(channelId, messageId, locale, patch, tiersEmbed(translator(locale), changes, listPatch));
+  }
+
+  private async inThread(channelId: string, messageId: string, locale: string, patch: Patch, embed: EmbedBuilder): Promise<boolean> {
     const channel = await this.channel(channelId);
     const t = translator(locale);
     try {
@@ -29,7 +38,7 @@ export class DiscordPublisher implements Publisher {
             autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
           });
       if (!thread?.isSendable()) throw new Error(`No se puede escribir en el hilo ${messageId}`);
-      await thread.send({ embeds: [updateEmbed(t, locale, patch, update)] });
+      await thread.send({ embeds: [embed] });
       return true;
     } catch (error) {
       const missing: unknown[] = [RESTJSONErrorCodes.UnknownMessage, RESTJSONErrorCodes.UnknownChannel];

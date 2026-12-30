@@ -38,7 +38,7 @@ async function main(): Promise<void> {
     tftactics: new CompSource(store, alerts.watch('comps', fetchComps)),
     metatft: new CompSource(store, alerts.watch('metaComps', fetchMeta), Date.now, 'metatft'),
   };
-  const watcher = new PatchWatcher(store, fetchPatch, new DiscordPublisher(client));
+  const watcher = new PatchWatcher(store, fetchPatch, new DiscordPublisher(client), comps.tftactics);
 
   client.on(Events.Error, (error) => console.error('Error de Discord:', error));
   const services = { store, fetchPatch, comps, guide: keepForADay(fetchGuide), music, cooldown, prefix: config.prefix, checkPatches: () => watcher.check() };
