@@ -13,7 +13,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 - [ ] Avisar, en el hilo del parche, de las composiciones que entran o salen de S y A.
 - [ ] `/reto-top`: quién ha cumplido más retos en el servidor.
 - [ ] `/reto`: poder quedarse con el reto de otra persona.
-- [ ] Vincular la cuenta de Riot, verificada con el icono, para comprobar los retos automáticamente.
 - [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
 - [ ] Sprites nuevos para la animación de los dados.
 - [ ] `/letra`: la letra de la canción que suena.
@@ -24,6 +23,10 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### Para la 0.5.0
 
 - [ ] Página web para gestionar el bot.
+
+### Más adelante
+
+- [ ] Vincular la cuenta de Riot, verificada con el icono, para comprobar los retos automáticamente.
 
 ## [0.3.0] - 2026-12-29
 
