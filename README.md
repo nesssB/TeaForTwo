@@ -61,6 +61,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
 | `/reparto` | Da una composición distinta a cada persona de tu canal de voz, de dos a ocho, repitiendo los menos campeones posibles. Admite `tier` y `evitar` |
 | `/reto` | Te da una composición con una condición para complicarte la partida, un botón para marcar que la has cumplido y otro para quedarse con el reto de otra persona |
+| `/reto-top` | Muestra las diez personas que más retos han cumplido en el servidor. Quienes empatan comparten puesto |
 | `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
 | `/fuente [web]` | Elige si tus composiciones salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
 | `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |

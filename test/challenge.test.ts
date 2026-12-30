@@ -1,6 +1,6 @@
 import type { ActionRowBuilder, ButtonBuilder, Embed, EmbedBuilder, Interaction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { challengeCommand, handleChallengeButton } from '../src/commands/challenge.js';
+import { challengeCommands, handleChallengeButton } from '../src/commands/challenge.js';
 import type { Context } from '../src/commands/types.js';
 import { Store } from '../src/db/store.js';
 import { translator } from '../src/i18n/index.js';
@@ -51,7 +51,7 @@ describe('/reto', () => {
     const source = new CompSource(store, async () => ({ patch: '19.2b', names: [], comps: [comp('Fast 8', items)] }));
     const reply = vi.fn();
     const interaction = { user: { id: 'ana' }, member: { displayName: 'Ana' } };
-    await challengeCommand.run({ comps: { tftactics: source }, interaction, reply, store, settings: { locale: 'es' }, t } as unknown as Context);
+    await challengeCommands[0]!.run({ comps: { tftactics: source }, interaction, reply, store, settings: { locale: 'es' }, t } as unknown as Context);
     const answer = reply.mock.lastCall![0];
     expect(answer.embeds.map(({ data }: { data: { title: string } }) => data.title)).toEqual(['Reto para Ana', 'Una (tier A)']);
     const { custom_id: id, label } = answer.components[0].toJSON().components[0];
@@ -94,4 +94,23 @@ describe('/reto', () => {
     expect(reply).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
+});
+
+it('/reto-top ordena por retos cumplidos, solo los del servidor, y los empates comparten puesto', async () => {
+  const run = async () => {
+    const reply = vi.fn();
+    await challengeCommands[1]!.run({ interaction: { guildId: 'g' }, prefix: 'd-', reply, store, t } as unknown as Context);
+    return reply.mock.lastCall![0].embeds[0].data.description.split('\n');
+  };
+  await expect(run()).rejects.toMatchObject({ key: 'challenge.topNone', values: { challenge: '/d-reto' } });
+  let message = 0;
+  for (const user of ['ana', 'luis', 'luis', 'eva', 'eva', 'ana', 'ana', 'leo']) store.completeChallenge(`m${message++}`, 'g', user, 'broke');
+  for (let i = 0; i < 9; i++) store.completeChallenge(`otro${i}`, 'otro', 'leo', 'broke');
+  const lines = await run();
+  expect(lines).toHaveLength(4);
+  expect(lines[0]).toBe('🥇 <@ana> · retos: 3');
+  expect(lines.slice(1, 3).sort()).toEqual(['🥈 <@eva> · retos: 2', '🥈 <@luis> · retos: 2']);
+  expect(lines[3]).toBe('4. <@leo> · retos: 1');
+  for (let i = 0; i < 12; i++) store.completeChallenge(`x${i}`, 'g', `persona${i}`, 'broke');
+  expect(await run()).toHaveLength(10);
 });

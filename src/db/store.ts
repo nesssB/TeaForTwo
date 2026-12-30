@@ -166,6 +166,14 @@ export class Store {
     return Number(row!.count);
   }
 
+  /** Quienes más retos han cumplido en el servidor. A igualdad, va antes quien llegó antes a ese número. */
+  topChallengers(guildId: string, count: number): { userId: string; done: number }[] {
+    const rows = this.db
+      .prepare('SELECT user_id, COUNT(*) AS done FROM challenges_done WHERE guild_id = ? GROUP BY user_id ORDER BY done DESC, MAX(done_at) LIMIT ?')
+      .all(guildId, count);
+    return rows.map((row) => ({ userId: String(row.user_id), done: Number(row.done) }));
+  }
+
   isChallengeDone(messageId: string): boolean {
     return Boolean(this.db.prepare('SELECT 1 FROM challenges_done WHERE message_id = ?').get(messageId));
   }

@@ -1,12 +1,15 @@
 import { EmbedBuilder, type Interaction, MessageFlags } from 'discord.js';
 import { translator } from '../i18n/index.js';
 import { pickChallenge } from '../tft/challenges.js';
-import { CHALLENGE_BUTTONS, challengeButtons, challengeEmbed, challengeTitle, compEmbed } from '../ui.js';
+import { CHALLENGE_BUTTONS, challengeButtons, challengeEmbed, challengeTitle, COLORS, compEmbed } from '../ui.js';
 import { failed } from './comp.js';
 import { rollDice } from './dice.js';
 import { type Command, type Services, UserError } from './types.js';
 
-export const challengeCommand: Command = {
+const TOP = 10;
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+const challengeCommand: Command = {
   name: 'reto',
   help: 'help.reto',
   slow: true,
@@ -24,6 +27,23 @@ export const challengeCommand: Command = {
     });
   },
 };
+
+const topCommand: Command = {
+  name: 'reto-top',
+  help: 'help.reto-top',
+  async run({ interaction, prefix, reply, store, t }) {
+    const top = store.topChallengers(interaction.guildId, TOP);
+    if (top.length === 0) throw new UserError('challenge.topNone', { challenge: `/${prefix}reto` });
+    const lines = top.map(({ userId, done }) => {
+      // Quienes empatan comparten puesto.
+      const place = top.findIndex((other) => other.done === done);
+      return t('challenge.topLine', { place: MEDALS[place] ?? `${place + 1}.`, user: `<@${userId}>`, count: done });
+    });
+    await reply({ embeds: [new EmbedBuilder().setColor(COLORS.accent).setTitle(t('challenge.topTitle')).setDescription(lines.join('\n'))] });
+  },
+};
+
+export const challengeCommands: Command[] = [challengeCommand, topCommand];
 
 /** Cada botón lleva en su id todo lo que hace falta, así que sigue valiendo aunque el bot se reinicie durante la partida. */
 export async function handleChallengeButton(interaction: Interaction, { store }: Pick<Services, 'store'>): Promise<void> {
