@@ -60,7 +60,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/compo` | Da una composición aleatoria de tier S o A, con el código para pegarla en el juego |
 | `/compo-double` | Da dos composiciones para Double Up, una Slow Roll y otra que no (Fast 8, Fast 9 o Standard), sin campeones en común. Si no hay ninguna pareja así, da una de las que menos comparten y avisa de los campeones que comparten |
 | `/reparto` | Da una composición distinta a cada persona de tu canal de voz, de dos a ocho, repitiendo los menos campeones posibles. Admite `tier` y `evitar` |
-| `/reto` | Te da una composición con una condición para complicarte la partida, y un botón para marcar que la has cumplido |
+| `/reto` | Te da una composición con una condición para complicarte la partida, un botón para marcar que la has cumplido y otro para quedarse con el reto de otra persona |
 | `/top-compo` | Muestra las tres composiciones con mejor puesto medio en clasificatoria, con su código |
 | `/fuente [web]` | Elige si tus composiciones salen de TFTactics o de MetaTFT; sin elegir, dice cuál tienes. Solo te afecta a ti |
 | `/campeon <nombre>` | Ficha de un campeón: coste, rasgos, habilidad, vida, maná y alcance |
@@ -116,7 +116,7 @@ El código lo genera el bot en `src/tft/planner.ts` con el número de cada campe
 
 `/reparto` prueba 300 repartos al azar y se queda con el que menos campeones repite. Usa la web de quien pone el comando, y el botón "Otro reparto" reparte otra vez entre las mismas personas. Si las tarjetas no cupieran en un mensaje, saldrían sin objetos ni rasgos.
 
-`/reto` elige una condición que pegue con la composición. Se fía de lo que marca cada persona y lleva la cuenta de cuántos ha cumplido; solo puede marcarlo quien lo pidió. Todas se ven en cómo acaba la partida. Para añadir una condición, pon una línea en `src/tft/challenges.ts` y su texto en `src/i18n/es.json`.
+`/reto` elige una condición que pegue con la composición. Se fía de lo que marca cada persona y lleva la cuenta de cuántos ha cumplido; solo puede marcarlo de quien es, que sale en el botón. Con "Me lo quedo", otra persona se queda con el reto sin permiso de la primera, que puede recuperarlo igual mientras no esté cumplido. Todas se ven en cómo acaba la partida. Para añadir una condición, pon una línea en `src/tft/challenges.ts` y su texto en `src/i18n/es.json`.
 
 ## Fichas
 

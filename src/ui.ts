@@ -180,16 +180,23 @@ export const SOURCES: Record<SourceName, { name: string; url: string }> = {
   metatft: { name: 'MetaTFT', url: META_URL },
 };
 
-export function challengeEmbed(t: Translate, name: string, text: string): EmbedBuilder {
-  return new EmbedBuilder().setColor(COLORS.accent).setTitle(t('challenge.title', { name: plainText(name) })).setDescription(`**${text}**`);
+export function challengeTitle(t: Translate, name: string): string {
+  return t('challenge.title', { name: plainText(name) });
 }
 
-/** Con lo que empieza el id del botón de los retos; después van la condición y de quién es. */
-export const CHALLENGE_BUTTON = 'challenge:done:';
+export function challengeEmbed(t: Translate, name: string, text: string): EmbedBuilder {
+  return new EmbedBuilder().setColor(COLORS.accent).setTitle(challengeTitle(t, name)).setDescription(`**${text}**`);
+}
 
-export function challengeButton(t: Translate, challenge: string, userId: string): ActionRowBuilder<ButtonBuilder> {
+/** Con lo que empieza el id de los botones de los retos; después van la condición y de quién es. */
+export const CHALLENGE_BUTTONS = { done: 'challenge:done:', take: 'challenge:take:' };
+
+/** Discord enseña los botones a todo el canal: el de cumplirlo dice de quién es. */
+export function challengeButtons(t: Translate, challenge: string, { id: userId, name }: { id: string; name: string }): ActionRowBuilder<ButtonBuilder> {
+  const id = `${challenge}:${userId}`;
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(`${CHALLENGE_BUTTON}${challenge}:${userId}`).setEmoji('🏆').setLabel(t('challenge.button')).setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(CHALLENGE_BUTTONS.done + id).setEmoji('🏆').setLabel(t('challenge.button', { name })).setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(CHALLENGE_BUTTONS.take + id).setEmoji('🫳').setLabel(t('challenge.take')).setStyle(ButtonStyle.Secondary),
   );
 }
 

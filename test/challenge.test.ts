@@ -1,4 +1,4 @@
-import type { Interaction } from 'discord.js';
+import type { ActionRowBuilder, ButtonBuilder, Embed, EmbedBuilder, Interaction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { challengeCommand, handleChallengeButton } from '../src/commands/challenge.js';
 import type { Context } from '../src/commands/types.js';
@@ -37,9 +37,9 @@ describe('condiciones', () => {
   });
 });
 
-async function press(customId: string, userId: string, messageId = 'm1') {
+async function press(customId: string, userId: string, messageId = 'm1', embeds: Embed[] = []) {
   const interaction = {
-    isButton: () => true, inCachedGuild: () => true, customId, guildId: 'g', user: { id: userId }, message: { id: messageId },
+    isButton: () => true, inCachedGuild: () => true, customId, guildId: 'g', user: { id: userId }, member: { displayName: userId }, message: { id: messageId, embeds },
     reply: vi.fn(), update: vi.fn(),
   };
   await handleChallengeButton(interaction as unknown as Interaction, { store });
@@ -54,7 +54,8 @@ describe('/reto', () => {
     await challengeCommand.run({ comps: { tftactics: source }, interaction, reply, store, settings: { locale: 'es' }, t } as unknown as Context);
     const answer = reply.mock.lastCall![0];
     expect(answer.embeds.map(({ data }: { data: { title: string } }) => data.title)).toEqual(['Reto para Ana', 'Una (tier A)']);
-    const { custom_id: id } = answer.components[0].toJSON().components[0];
+    const { custom_id: id, label } = answer.components[0].toJSON().components[0];
+    expect(label).toBe('Cumplido por Ana');
 
     const other = await press(id, 'luis');
     expect(other.reply).toHaveBeenCalledWith({ content: expect.stringContaining('Este reto es de <@ana>'), flags: 64 });
@@ -64,6 +65,28 @@ describe('/reto', () => {
     // Dos pulsaciones en el mismo mensaje cuentan una vez.
     expect((await press(id, 'ana')).update).toHaveBeenCalledWith({ content: expect.stringContaining('su primer reto'), components: [] });
     expect((await press(id, 'ana', 'm2')).update).toHaveBeenCalledWith({ content: expect.stringContaining('Ya lleva 2'), components: [] });
+  });
+
+  it('otra persona se lo puede quedar, y entonces solo vale para ella', async () => {
+    const embeds = [{ title: 'Reto para ana', description: '**Algo**' }, { title: 'Una (tier A)' }].map((data) => ({ data, toJSON: () => data })) as unknown as Embed[];
+    const own = await press('challenge:take:broke:ana', 'ana');
+    expect(own.reply).toHaveBeenCalledWith({ content: 'Este reto ya es tuyo.', flags: 64 });
+    expect(own.update).not.toHaveBeenCalled();
+
+    const { update } = await press('challenge:take:broke:ana', 'luis', 'm1', embeds);
+    const next = update.mock.lastCall![0] as { content: string; embeds: [EmbedBuilder, Embed]; components: [ActionRowBuilder<ButtonBuilder>] };
+    expect(next.content).toContain('<@luis> se ha quedado con el reto de <@ana>');
+    expect(next.embeds[0].data).toMatchObject({ title: 'Reto para luis', description: '**Algo**' });
+    expect(next.embeds[1]).toBe(embeds[1]);
+    expect(next.components[0].toJSON().components[0]).toMatchObject({ label: 'Cumplido por luis' });
+    const [done, take] = next.components[0].toJSON().components.map((button) => (button as { custom_id: string }).custom_id);
+
+    expect((await press(done!, 'ana')).update).not.toHaveBeenCalled();
+    expect((await press(done!, 'luis')).update).toHaveBeenCalledWith({ content: expect.stringContaining('<@luis> ha cumplido su primer reto'), components: [] });
+    // Ya cumplido, no se puede quitar.
+    const late = await press(take!, 'ana', 'm1', embeds);
+    expect(late.reply).toHaveBeenCalledWith({ content: expect.stringContaining('Llegas tarde'), flags: 64 });
+    expect(late.update).not.toHaveBeenCalled();
   });
 
   it('no toca otros botones', async () => {

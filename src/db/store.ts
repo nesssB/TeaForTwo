@@ -166,6 +166,10 @@ export class Store {
     return Number(row!.count);
   }
 
+  isChallengeDone(messageId: string): boolean {
+    return Boolean(this.db.prepare('SELECT 1 FROM challenges_done WHERE message_id = ?').get(messageId));
+  }
+
   /** Las listas de canciones del servidor, por orden alfabético. */
   songLists(guildId: string): SongList[] {
     const rows = this.db.prepare('SELECT name, user_id, songs FROM song_lists WHERE guild_id = ? ORDER BY key').all(guildId);

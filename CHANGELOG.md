@@ -4,15 +4,10 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ## TO-DO
 
-### Por arreglar
-
-- [ ] `/reto`: se puede marcar como cumplido el reto de otra persona.
-
 ### Para la 0.4.0
 
 - [ ] Avisar, en el hilo del parche, de las composiciones que entran o salen de S y A.
 - [ ] `/reto-top`: quién ha cumplido más retos en el servidor.
-- [ ] `/reto`: poder quedarse con el reto de otra persona.
 - [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
 - [ ] Sprites nuevos para la animación de los dados.
 - [ ] `/letra`: la letra de la canción que suena.
@@ -27,6 +22,12 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### Más adelante
 
 - [ ] Vincular la cuenta de Riot, verificada con el icono, para comprobar los retos automáticamente.
+
+## [Sin publicar]
+
+### ⬡ Composiciones
+
+- `/reto` tiene un botón para quedarse con el reto de otra persona, y el de cumplirlo dice de quién es.
 
 ## [0.3.0] - 2026-12-29
 
