@@ -6,7 +6,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Para la 0.4.0
 
-- [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
 - [ ] `/letra`: la letra de la canción que suena.
 - [ ] `/anterior`: volver a la canción que acaba de sonar.
 - [ ] `/efecto`: nightcore, más graves o cámara lenta.
@@ -18,6 +17,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 
 ### Más adelante
 
+- [ ] `/quiz`: preguntas de TFT con botones y clasificación del servidor.
 - [ ] Vincular la cuenta de Riot, verificada con el icono, para comprobar los retos automáticamente.
 
 ## [Sin publicar]
