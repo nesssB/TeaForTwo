@@ -27,6 +27,8 @@ export class Music {
   private readonly radios = new WeakMap<Player, Radio>();
   /** Reproductores que repiten la cola y acaban de fallar: la canción que falla no vuelve a entrar. */
   private readonly failing = new WeakSet<Player>();
+  /** Canciones que han fallado: no se vuelve a ellas. */
+  private readonly broken = new WeakSet<object>();
   /** Última canción con tarjeta, para no publicar otra cada vez que se repite. */
   private readonly shown = new WeakMap<Player, Track | UnresolvedTrack>();
   private readonly aloneTimers = new Map<string, NodeJS.Timeout>();
@@ -89,10 +91,12 @@ export class Music {
     });
     this.manager.on('trackStuck', (player, track, { thresholdMs }) => {
       this.dropFromRepeat(player);
+      if (track) this.broken.add(track);
       if (isFromYouTube(track)) void alerts.fail('youtube', new Error(`La canción se ha quedado parada ${thresholdMs} ms`));
     });
     this.manager.on('trackError', (player, track, payload) => {
       this.dropFromRepeat(player);
+      if (track) this.broken.add(track);
       console.error('Error al reproducir:', payload.exception);
       if (isFromYouTube(track)) void alerts.fail('youtube', payload.exception);
       const t = translator(this.store.guild(player.guildId).locale);
@@ -234,6 +238,24 @@ export class Music {
     return track;
   }
 
+  hasPrevious(player: Player): boolean {
+    return this.previousIndex(player) >= 0;
+  }
+
+  /** Vuelve a la canción que sonó antes y deja la de ahora para después. */
+  async previous(player: Player): Promise<void> {
+    const { current, previous, tracks } = player.queue;
+    const index = this.previousIndex(player);
+    if (!current || index < 0) return;
+    const track = previous[index]!;
+    previous.splice(0, index + 1);
+    // Si se repetía la cola, ya esperaba al final para volver a sonar.
+    const waiting = tracks.lastIndexOf(track);
+    if (waiting >= 0) tracks.splice(waiting, 1);
+    tracks.unshift(current);
+    await player.play({ clientTrack: track, paused: false });
+  }
+
   /** Repite la canción que suena, toda la cola o nada. */
   async repeat(player: Player, mode: RepeatMode): Promise<void> {
     this.failing.delete(player);
@@ -266,6 +288,11 @@ export class Music {
         volume: this.store.guild(voice.guild.id).volume,
       })
     );
+  }
+
+  /** Dónde está la canción anterior en el historial: al repetir una canción, la misma sale varias veces. */
+  private previousIndex({ queue: { current, previous } }: Player): number {
+    return previous.findIndex((track) => track.encoded !== current?.encoded && !this.broken.has(track));
   }
 
   private async destroyIfIdle(player: Player): Promise<void> {
@@ -337,7 +364,7 @@ export class Music {
     ].filter((label) => label !== undefined);
     return {
       embeds: [trackEmbed(t, current.info, { next: next?.info.title, paused, labels })],
-      components: [musicButtons(t, { paused, canShuffle: tracks.length > 1, repeat: repeatMode })],
+      components: musicButtons(t, { paused, hasPrevious: this.hasPrevious(player), canShuffle: tracks.length > 1, repeat: repeatMode }),
     };
   }
 

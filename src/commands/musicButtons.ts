@@ -20,11 +20,12 @@ export async function handleMusicButton(interaction: Interaction, { store, music
       return;
     }
     const player = activePlayer(music, guildId, member);
-    if (customId === MUSIC_BUTTONS.skip) {
-      // Se retira antes de saltar para que dos pulsaciones seguidas no salten dos canciones.
+    if (customId === MUSIC_BUTTONS.previous && !music.hasPrevious(player)) throw new UserError('music.noPrevious');
+    if (customId === MUSIC_BUTTONS.skip || customId === MUSIC_BUTTONS.previous) {
+      // Se retira antes de cambiar para que dos pulsaciones seguidas no pasen dos canciones.
       music.cards.take(guildId);
       await interaction.update({ components: [] });
-      await player.skip(0, false);
+      await (customId === MUSIC_BUTTONS.skip ? player.skip(0, false) : music.previous(player));
     } else if (customId === MUSIC_BUTTONS.stop) {
       music.cards.take(guildId);
       await interaction.update({ components: [] });

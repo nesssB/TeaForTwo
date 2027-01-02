@@ -9,6 +9,8 @@ import { MUSIC_BUTTONS, musicButtons, shortTitle, trackEmbed } from '../src/ui.j
 
 const player = { voiceChannelId: 'v', paused: false, repeatMode: 'off', queue: { current: {}, tracks: [{}, {}] }, skip: vi.fn(), pause: vi.fn(), resume: vi.fn(), destroy: vi.fn() };
 const shuffle = vi.fn();
+const previous = vi.fn();
+const hasPrevious = vi.fn();
 const repeat = vi.fn(async (_player: unknown, mode: string) => void (player.repeatMode = mode));
 const edit = vi.fn();
 let cards: NowPlayingCards;
@@ -18,6 +20,7 @@ beforeEach(async () => {
   player.paused = false;
   player.queue.tracks = [{}, {}];
   shuffle.mockResolvedValue(2);
+  hasPrevious.mockReturnValue(true);
   edit.mockResolvedValue(undefined);
   cards = new NowPlayingCards();
   cards.show('g', channel('card'), () => ({}));
@@ -41,7 +44,7 @@ async function press(customId: string, { voice = 'v', messageId = 'card' } = {})
     reply: vi.fn().mockResolvedValue(undefined),
     followUp: vi.fn().mockResolvedValue(undefined),
   };
-  const music = { cards, player: () => player, shuffle, repeat } as unknown as Music;
+  const music = { cards, player: () => player, shuffle, repeat, previous, hasPrevious } as unknown as Music;
   await handleMusicButton(interaction as unknown as Interaction, { store: new Store(':memory:'), music });
   return interaction;
 }
@@ -73,6 +76,16 @@ it('repetir va pasando por la canción, la cola y nada', async () => {
 it('dos pulsaciones seguidas en saltar solo saltan una canción', async () => {
   await Promise.all([press(MUSIC_BUTTONS.skip), press(MUSIC_BUTTONS.skip)]);
   expect(player.skip).toHaveBeenCalledExactlyOnceWith(0, false);
+});
+
+it('anterior vuelve una sola canción aunque se pulse dos veces, y avisa si no hay', async () => {
+  await Promise.all([press(MUSIC_BUTTONS.previous), press(MUSIC_BUTTONS.previous)]);
+  expect(previous).toHaveBeenCalledExactlyOnceWith(player);
+  cards.show('g', channel('card'), () => ({}));
+  await cards.flush();
+  hasPrevious.mockReturnValue(false);
+  expect((await press(MUSIC_BUTTONS.previous)).reply).toHaveBeenCalledWith({ content: 'No hay ninguna canción anterior.', flags: 64 });
+  expect(cards.has('g')).toBe(true);
 });
 
 it('parar quita la música y los botones, y lo dice una sola vez', async () => {
@@ -118,8 +131,8 @@ it('la tarjeta enseña la siguiente canción y si está en pausa', () => {
   const track = { title: 'Una', author: 'A', duration: 61_000, isStream: false } as Parameters<typeof trackEmbed>[1];
   expect(trackEmbed(t, track, { next: 'Otra' }).toJSON()).toMatchObject({ author: { name: 'Suena ahora' }, fields: [{ value: 'Otra' }] });
   expect(trackEmbed(t, track, { paused: true }).toJSON()).toMatchObject({ author: { name: 'En pausa' }, fields: [{ value: 'No hay más canciones' }] });
-  const buttons = musicButtons(t, { paused: true, canShuffle: false, repeat: 'track' }).toJSON().components;
-  expect(buttons).toMatchObject([{ label: 'Seguir' }, { label: 'Saltar' }, { label: 'Mezclar', disabled: true }, { label: 'Repetir', emoji: { name: '🔂' } }, { label: 'Parar' }]);
+  const buttons = musicButtons(t, { paused: true, hasPrevious: false, canShuffle: false, repeat: 'track' }).map((row) => row.toJSON().components);
+  expect(buttons).toMatchObject([[{ label: 'Anterior', disabled: true }, { label: 'Seguir' }, { label: 'Saltar' }], [{ label: 'Mezclar', disabled: true }, { label: 'Repetir', emoji: { name: '🔂' } }, { label: 'Parar' }]]);
   expect(trackEmbed(t, track, { labels: ['Radio', 'Repitiendo la cola'] }).toJSON().author?.name).toBe('Suena ahora · Radio · Repitiendo la cola');
 });
 

@@ -129,7 +129,7 @@ Los datos de `/campeon` y `/objeto` salen de [CommunityDragon](https://www.commu
 
 La pone [Lavalink](https://lavalink.dev), que va en Docker junto a `yt-cipher`, un servicio que necesita para YouTube. En el canal de voz, el bot necesita Ver canal, Conectar y Hablar. Sale solo a los dos minutos de quedarse sin canciones o sin gente.
 
-La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para pausar, seguir, saltar, mezclar, repetir y parar, que hace lo mismo que `/stop`. Cada pulsación en Repetir cambia entre la canción, la cola y nada. Solo puede usarlos quien esté en el mismo canal de voz.
+La tarjeta "Suena ahora" dice qué canción viene después y tiene botones para volver a la canción anterior, pausar, seguir, saltar, mezclar, repetir y parar, que hace lo mismo que `/stop`. Cada pulsación en Repetir cambia entre la canción, la cola y nada. Anterior recuerda las últimas 25 canciones y deja la que sonaba para después; cuando no hay ninguna a la que volver, sale apagado. Solo puede usarlos quien esté en el mismo canal de voz.
 
 Las listas de `/lista` son del servidor, hasta 25, con 500 canciones como mucho cada una. Al guardar no entran las que ya han sonado. Al escribir el nombre salen las que hay para elegir.
 

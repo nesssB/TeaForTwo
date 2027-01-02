@@ -219,6 +219,8 @@
   "music.nextNone": "No hay más canciones",
   "music.pause": "Pausar",
   "music.resume": "Seguir",
+  "music.previous": "Anterior",
+  "music.noPrevious": "No hay ninguna canción anterior.",
   "music.skip": "Saltar",
   "music.shuffle": "Mezclar",
   "music.stop": "Parar",

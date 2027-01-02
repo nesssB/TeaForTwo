@@ -83,24 +83,40 @@ export function formatDuration(ms: number): string {
   return parts.map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0'))).join(':');
 }
 
-export const MUSIC_BUTTONS = { toggle: 'music:toggle', skip: 'music:skip', shuffle: 'music:shuffle', repeat: 'music:repeat', stop: 'music:stop' };
+export const MUSIC_BUTTONS = {
+  previous: 'music:previous',
+  toggle: 'music:toggle',
+  skip: 'music:skip',
+  shuffle: 'music:shuffle',
+  repeat: 'music:repeat',
+  stop: 'music:stop',
+};
 
 export function repeatLabel(t: Translate, mode: RepeatMode): string | undefined {
   if (mode === 'off') return undefined;
   return t(mode === 'track' ? 'music.repeatingTrack' : 'music.repeatingQueue');
 }
 
+/** En dos filas: Discord no deja más de cinco botones en cada una. */
 export function musicButtons(
   t: Translate,
-  { paused, canShuffle, repeat }: { paused: boolean; canShuffle: boolean; repeat: RepeatMode },
-): ActionRowBuilder<ButtonBuilder> {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+  { paused, hasPrevious, canShuffle, repeat }: { paused: boolean; hasPrevious: boolean; canShuffle: boolean; repeat: RepeatMode },
+): ActionRowBuilder<ButtonBuilder>[] {
+  const playback = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(MUSIC_BUTTONS.previous)
+      .setEmoji('⏮️')
+      .setLabel(t('music.previous'))
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(!hasPrevious),
     new ButtonBuilder()
       .setCustomId(MUSIC_BUTTONS.toggle)
       .setEmoji(paused ? '▶️' : '⏸️')
       .setLabel(t(paused ? 'music.resume' : 'music.pause'))
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(MUSIC_BUTTONS.skip).setEmoji('⏭️').setLabel(t('music.skip')).setStyle(ButtonStyle.Secondary),
+  );
+  const queue = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(MUSIC_BUTTONS.shuffle)
       .setEmoji('🔀')
@@ -114,6 +130,7 @@ export function musicButtons(
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(MUSIC_BUTTONS.stop).setEmoji('⏹️').setLabel(t('music.stop')).setStyle(ButtonStyle.Primary),
   );
+  return [playback, queue];
 }
 
 const QUEUE_SHOWN = 10;
