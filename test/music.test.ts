@@ -38,3 +38,17 @@ it('anterior no duplica la canción que esperaba al final al repetir la cola', a
   await music.previous(player);
   expect(queue).toEqual({ previous: [], current: a, tracks: [b, c] });
 });
+
+it('un efecto sustituye al anterior, y ninguno los quita', async () => {
+  const filters = { data: { timescale: {} }, equalizerBands: [] as { band: number }[], applyPlayerFilters: vi.fn() };
+  const { music } = setup([], a, []);
+  const player = { guildId: 'g', filterManager: filters } as unknown as Player;
+  await music.effect(player, 'nightcore');
+  expect(filters).toMatchObject({ data: { timescale: { rate: 1.25 } }, equalizerBands: [] });
+  await music.effect(player, 'bass');
+  expect(filters.data.timescale).toEqual({ speed: 1, pitch: 1, rate: 1 });
+  expect(filters.equalizerBands.map(({ band }) => band)).toEqual(Array.from({ length: 15 }, (_, band) => band));
+  await music.effect(player, null);
+  expect(filters.equalizerBands).toEqual([]);
+  expect(filters.applyPlayerFilters).toHaveBeenCalledTimes(3);
+});

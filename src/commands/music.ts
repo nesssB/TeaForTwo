@@ -1,5 +1,6 @@
 import type { GuildMember, SlashCommandBuilder, VoiceBasedChannel } from 'discord.js';
 import type { Player, RepeatMode, SearchResult } from 'lavalink-client';
+import type { Effect } from '../music/effects.js';
 import { type EnqueueMode, MAX_QUEUE, Music } from '../music/music.js';
 import { formatDuration, joinNames, queueEmbed, shortTitle } from '../ui.js';
 import type { Translate } from '../i18n/index.js';
@@ -267,6 +268,28 @@ export const musicCommands: Command[] = [
       const mode = interaction.options.getString('modo', true) as RepeatMode;
       await music.repeat(player, mode);
       await reply(t(REPEAT_REPLIES[mode], { title: shortTitle(player.queue.current?.info.title ?? '?') }));
+    },
+  },
+  {
+    name: 'efecto',
+    group: 'music',
+    help: 'help.efecto',
+    options: (builder, t) =>
+      builder.addStringOption((option) =>
+        option
+          .setName('efecto')
+          .setDescription(t('option.effect'))
+          .setRequired(true)
+          .addChoices(
+            ...(['nightcore', 'bass', 'slow'] satisfies Effect[]).map((value) => ({ name: t(`effect.${value}`), value })),
+            { name: t('option.effectOff'), value: 'off' },
+          ),
+      ),
+    async run({ interaction, reply, music, t }) {
+      const player = activePlayer(music, interaction.guildId, interaction.member);
+      const value = interaction.options.getString('efecto', true) as Effect | 'off';
+      await music.effect(player, value === 'off' ? null : value);
+      await reply(value === 'off' ? t('effect.off') : t('effect.on', { effect: t(`effect.${value}`) }));
     },
   },
   {

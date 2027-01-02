@@ -79,6 +79,7 @@ Vuelve solo al abrir Docker Desktop, salvo que lo hayas parado tú.
 | `/quita <numero>` | Quita de la cola la canción que tiene ese número en `/cola` |
 | `/mezcla` | Cambia al azar el orden de las canciones que esperan; la que suena sigue igual |
 | `/repite <modo>` | Repite la canción que suena o toda la cola, o deja de repetir. Al repetir la cola, cada canción que acaba vuelve al final |
+| `/efecto <efecto>` | Pone nightcore (más rápido y agudo), más graves o cámara lenta (más lento y grave), de uno en uno, o lo quita. Sigue en las canciones siguientes hasta que se quite o el bot salga del canal. En un directo, nightcore se corta: va más rápido que la emisión |
 | `/lista guardar <nombre>` | Guarda con ese nombre la canción que suena y las que esperan. Si la lista ya es tuya, la actualiza |
 | `/lista añadir <nombre>` | Suma la canción que suena al final de esa lista, si no estaba ya. Solo quien la guardó o quien tenga Gestionar servidor |
 | `/lista poner <nombre>` | Añade a la cola las canciones de esa lista. Puede ponerla cualquiera |

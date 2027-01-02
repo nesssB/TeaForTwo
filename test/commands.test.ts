@@ -34,6 +34,7 @@ const remove = vi.fn();
 const repeat = vi.fn();
 const addArtist = vi.fn();
 const enqueueSongs = vi.fn();
+const effect = vi.fn();
 let artists: string[] | null;
 const controls = { pause: vi.fn(), resume: vi.fn(), setVolume: vi.fn(), seek: vi.fn() };
 let paused: boolean;
@@ -84,6 +85,7 @@ async function run(
     addArtist,
     enqueueSongs,
     songs: () => songs,
+    effect,
     radioArtists: () => artists,
     room: () => room,
     player: () => (playingIn ? { voiceChannelId: playingIn, queue: { current: { info: { title: 'Actual', duration: 200_000, isSeekable: seekable } }, tracks: waiting }, paused, repeatMode: 'track', ...controls, skip, destroy } : undefined),
@@ -546,6 +548,13 @@ it('/radio-añadir suma un artista a la radio, o dice por qué no', async () => 
   expect(await add('otro')).toContain('mi mismo canal');
 });
 
+it('/efecto pone el efecto o lo quita, y lo dice', async () => {
+  playingIn = 'v';
+  expect((await run('/efecto', { efecto: 'slow' }, { voice: 'v' })).text).toContain('Efecto puesto: **Cámara lenta**');
+  expect((await run('/efecto', { efecto: 'off' }, { voice: 'v' })).text).toContain('Sin efectos');
+  expect(effect.mock.calls.map((call) => call[1])).toEqual(['slow', null]);
+});
+
 it('/repite cambia el modo y lo dice', async () => {
   playingIn = 'v';
   for (const [modo, answer] of [['track', 'Repito **Actual**'], ['queue', 'Repito la cola'], ['off', 'Ya no repito nada']] as const) {
@@ -635,7 +644,7 @@ describe('/canalmusica', () => {
     expect((await run('/canalmusica elegir', { canal: '42' }, { channelId: '7' })).text).toContain('solo funciona en <#42>');
     expect(moveCard).toHaveBeenCalledExactlyOnceWith('g', '42');
     const music = commands.filter(({ group }) => group === 'music');
-    expect(music).toHaveLength(16);
+    expect(music).toHaveLength(17);
     for (const command of music) {
       const { text, hidden } = await run(`/${command.name}`, {}, { voice: 'v', channelId: '7' });
       expect(text).toContain('tienes que ir a <#42>');

@@ -7,7 +7,6 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### Para la 0.4.0
 
 - [ ] `/letra`: la letra de la canción que suena.
-- [ ] `/efecto`: nightcore, más graves o cámara lenta.
 - [ ] Las canciones y artistas más escuchados del mes en el servidor.
 
 ### Para la 0.5.0
@@ -31,6 +30,7 @@ Historial de versiones de Tea For Two, con la más reciente arriba.
 ### ⬡ Música
 
 - La tarjeta de la canción tiene un botón para volver a la anterior. ⏮️
+- `/efecto` pone la música en nightcore, con más graves o a cámara lenta.
 
 ## [0.3.0] - 2026-12-29
 

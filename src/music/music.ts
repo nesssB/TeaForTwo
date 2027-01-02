@@ -6,6 +6,7 @@ import type { Store } from '../db/store.js';
 import { translator } from '../i18n/index.js';
 import { joinNames, musicButtons, repeatLabel, shortTitle, trackEmbed } from '../ui.js';
 import { NowPlayingCards } from './cards.js';
+import { applyEffect, type Effect } from './effects.js';
 import { artistsTracks, findArtist, isFromRadio, isSongBy, type Radio, remember, similarTracks } from './radio.js';
 
 const LEAVE_AFTER_MS = 120_000;
@@ -25,6 +26,7 @@ export class Music {
   private readonly manager: LavalinkManager;
   /** Reproductores que siguen con canciones parecidas al acabarse la cola. */
   private readonly radios = new WeakMap<Player, Radio>();
+  private readonly effects = new WeakMap<Player, Effect>();
   /** Reproductores que repiten la cola y acaban de fallar: la canción que falla no vuelve a entrar. */
   private readonly failing = new WeakSet<Player>();
   /** Canciones que han fallado: no se vuelve a ellas. */
@@ -238,6 +240,14 @@ export class Music {
     return track;
   }
 
+  /** Pone un efecto en lugar del que hubiera, o lo quita con null. */
+  async effect(player: Player, effect: Effect | null): Promise<void> {
+    await applyEffect(player, effect);
+    if (effect) this.effects.set(player, effect);
+    else this.effects.delete(player);
+    this.refreshCard(player);
+  }
+
   hasPrevious(player: Player): boolean {
     return this.previousIndex(player) >= 0;
   }
@@ -358,9 +368,11 @@ export class Music {
     const { tracks } = player.queue;
     const next = repeatMode === 'track' ? current : (tracks[0] ?? (repeatMode === 'queue' ? current : undefined));
     const radio = this.radios.get(player);
+    const effect = this.effects.get(player);
     const labels = [
       radio && (radio.artists ? t('music.radioOf', { artist: joinNames(radio.artists.map(({ name }) => name), locale) }) : t('music.radio')),
       repeatLabel(t, repeatMode),
+      effect && t(`effect.${effect}`),
     ].filter((label) => label !== undefined);
     return {
       embeds: [trackEmbed(t, current.info, { next: next?.info.title, paused, labels })],
